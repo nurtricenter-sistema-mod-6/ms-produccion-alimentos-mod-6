@@ -1,4 +1,5 @@
 using MediatR;
+using MsProduccionAlimentos.Domain.Errores;
 using MsProduccionAlimentos.Application.Interfaces;
 using MsProduccionAlimentos.Domain.Aggregates;
 using MsProduccionAlimentos.Domain.ValueObjects;
@@ -27,7 +28,11 @@ public class GenerarOrdenDesdePedidosCommandHandler
         CancellationToken cancellationToken)
     {
         if (request.Pedidos is null || request.Pedidos.Count == 0)
-            throw new ArgumentException("Debe incluir al menos un pedido para generar la orden.");
+            throw ErroresProduccion.PedidosRequeridos();
+        if (request.Pedidos.Any(p => p is null))
+            throw ErroresProduccion.ElementoNulo("pedidos");
+        if (request.Pedidos.Any(p => p.Recetas is null || p.Recetas.Any(r => r is null)))
+            throw ErroresProduccion.ElementoNulo("recetas");
 
         // Paso 1: agrupar recetas de todos los pedidos y sumar cantidades
         var totalesPorReceta = request.Pedidos

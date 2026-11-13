@@ -1,14 +1,10 @@
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MsProduccionAlimentos.Application.Interfaces;
-using MsProduccionAlimentos.Infrastructure.Inbox;
-using MsProduccionAlimentos.Infrastructure.Persistence;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 
@@ -33,14 +29,17 @@ public sealed class ConsumidorEventosIntegracion : BackgroundService
     private readonly RabbitMqOptions _options;
     private readonly RabbitMqConexion _conexion;
     private readonly IServiceScopeFactory _scopeFactory;
+    private readonly ProcesadorEventosIntegracion _procesador;
     private readonly ILogger<ConsumidorEventosIntegracion> _logger;
 
     public ConsumidorEventosIntegracion(
         IOptions<RabbitMqOptions> options,
         RabbitMqConexion conexion,
         IServiceScopeFactory scopeFactory,
+        ProcesadorEventosIntegracion procesador,
         ILogger<ConsumidorEventosIntegracion> logger)
     {
+        _procesador = procesador;
         _options = options.Value;
         _conexion = conexion;
         _scopeFactory = scopeFactory;
@@ -129,60 +128,19 @@ public sealed class ConsumidorEventosIntegracion : BackgroundService
             ? Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(ea.RoutingKey + json)))
             : ea.BasicProperties.MessageId;
 
-        try
+        var resultado = await _procesador.ProcesarAsync(ea.RoutingKey, json, messageId, ea.Redelivered, stoppingToken);
+        switch (resultado)
         {
-            using var scope = _scopeFactory.CreateScope();
-            var context = scope.ServiceProvider.GetRequiredService<NurTricenterDbContext>();
-
-            if (await context.EventosProcesados.AnyAsync(e => e.MessageId == messageId, stoppingToken))
-            {
-                _logger.LogInformation("[Inbox] Mensaje {MessageId} ({RoutingKey}) ya procesado; se ignora.", messageId, ea.RoutingKey);
+            case ResultadoProcesamiento.Confirmar:
                 channel.BasicAck(ea.DeliveryTag, multiple: false);
-                return;
-            }
-
-            var manejador = scope.ServiceProvider.GetServices<IManejadorEventoIntegracion>()
-                .FirstOrDefault(m => m.RoutingKey == ea.RoutingKey);
-            if (manejador is null)
-            {
-                _logger.LogError("[RabbitMQ] Sin manejador para '{RoutingKey}'; el mensaje va a la DLQ.", ea.RoutingKey);
+                break;
+            case ResultadoProcesamiento.EnviarADlq:
                 channel.BasicReject(ea.DeliveryTag, requeue: false);
-                return;
-            }
-
-            await manejador.ManejarAsync(json, stoppingToken);
-
-            context.EventosProcesados.Add(new EventoProcesado
-            {
-                MessageId = messageId,
-                RoutingKey = ea.RoutingKey,
-                Payload = json,
-                RecibidoEn = DateTime.UtcNow,
-            });
-            await context.SaveChangesAsync(stoppingToken);
-
-            channel.BasicAck(ea.DeliveryTag, multiple: false);
-        }
-        catch (Exception ex) when (ex is JsonException or ArgumentException or FormatException)
-        {
-            _logger.LogError(ex, "[RabbitMQ] Mensaje {MessageId} ({RoutingKey}) no cumple el contrato; va a la DLQ.", messageId, ea.RoutingKey);
-            channel.BasicReject(ea.DeliveryTag, requeue: false);
-        }
-        catch (Exception ex)
-        {
-            // Primer fallo: se reintenta una vez (puede ser transitorio, p. ej. la base no
-            // respondió). Si ya era una reentrega, va a la DLQ para no bloquear la cola.
-            _logger.LogError(ex, "[RabbitMQ] Error procesando {MessageId} ({RoutingKey}); redelivered={Redelivered}.",
-                messageId, ea.RoutingKey, ea.Redelivered);
-            if (ea.Redelivered)
-            {
-                channel.BasicReject(ea.DeliveryTag, requeue: false);
-            }
-            else
-            {
+                break;
+            default:
                 await Task.Delay(TimeSpan.FromSeconds(1), CancellationToken.None);
                 channel.BasicNack(ea.DeliveryTag, multiple: false, requeue: true);
-            }
+                break;
         }
     }
 }

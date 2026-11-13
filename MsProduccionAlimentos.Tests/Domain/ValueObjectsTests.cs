@@ -1,3 +1,4 @@
+using MsProduccionAlimentos.Domain.Errores;
 using MsProduccionAlimentos.Domain.ValueObjects;
 
 namespace MsProduccionAlimentos.Tests.Domain;
@@ -5,10 +6,11 @@ namespace MsProduccionAlimentos.Tests.Domain;
 public class OrdenIdTests
 {
     [Fact]
-    public void De_GuidVacio_LanzaArgumentException()
+    public void De_GuidVacio_LanzaDomainException()
     {
         // Arrange & Act & Assert
-        Assert.Throws<ArgumentException>(() => OrdenId.De(Guid.Empty));
+        var ex = Assert.Throws<DomainException>(() => OrdenId.De(Guid.Empty));
+        Assert.Equal("IDENTIFICADOR_INVALIDO", ex.Codigo);
     }
 
     [Fact]
@@ -61,10 +63,11 @@ public class OrdenIdTests
 public class PaqueteIdTests
 {
     [Fact]
-    public void De_GuidVacio_LanzaArgumentException()
+    public void De_GuidVacio_LanzaDomainException()
     {
         // Arrange & Act & Assert
-        Assert.Throws<ArgumentException>(() => PaqueteId.De(Guid.Empty));
+        var ex = Assert.Throws<DomainException>(() => PaqueteId.De(Guid.Empty));
+        Assert.Equal("IDENTIFICADOR_INVALIDO", ex.Codigo);
     }
 
     [Fact]
@@ -107,10 +110,11 @@ public class PaqueteIdTests
 public class ItemOrdenIdTests
 {
     [Fact]
-    public void De_GuidVacio_LanzaArgumentException()
+    public void De_GuidVacio_LanzaDomainException()
     {
         // Arrange & Act & Assert
-        Assert.Throws<ArgumentException>(() => ItemOrdenId.De(Guid.Empty));
+        var ex = Assert.Throws<DomainException>(() => ItemOrdenId.De(Guid.Empty));
+        Assert.Equal("IDENTIFICADOR_INVALIDO", ex.Codigo);
     }
 
     [Fact]
@@ -153,10 +157,11 @@ public class ItemOrdenIdTests
 public class PorcionIdTests
 {
     [Fact]
-    public void De_GuidVacio_LanzaArgumentException()
+    public void De_GuidVacio_LanzaDomainException()
     {
         // Arrange & Act & Assert
-        Assert.Throws<ArgumentException>(() => PorcionId.De(Guid.Empty));
+        var ex = Assert.Throws<DomainException>(() => PorcionId.De(Guid.Empty));
+        Assert.Equal("IDENTIFICADOR_INVALIDO", ex.Codigo);
     }
 
     [Fact]

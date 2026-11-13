@@ -6,16 +6,22 @@ namespace MsProduccionAlimentos.Application.IntegrationEvents.Manejadores;
 
 /// <summary>
 /// direccion_entrega.cambiada (ms-catering): guarda la dirección de un día puntual, que tiene
-/// prioridad sobre la dirección por defecto al etiquetar el paquete de ese día.
+/// prioridad sobre la dirección por defecto al etiquetar el paquete de ese día, y resuelve la
+/// dirección pendiente de los paquetes de ese día (D3).
 /// </summary>
 public sealed class DireccionEntregaCambiadaManejador : IManejadorEventoIntegracion
 {
     private readonly IReplicaCateringStore _replica;
+    private readonly IPaqueteRepository _paquetes;
     private readonly ILogger<DireccionEntregaCambiadaManejador> _logger;
 
-    public DireccionEntregaCambiadaManejador(IReplicaCateringStore replica, ILogger<DireccionEntregaCambiadaManejador> logger)
+    public DireccionEntregaCambiadaManejador(
+        IReplicaCateringStore replica,
+        IPaqueteRepository paquetes,
+        ILogger<DireccionEntregaCambiadaManejador> logger)
     {
         _replica = replica;
+        _paquetes = paquetes;
         _logger = logger;
     }
 
@@ -40,6 +46,13 @@ public sealed class DireccionEntregaCambiadaManejador : IManejadorEventoIntegrac
         dia.Zona = PayloadJson.TextoOpcional(nueva, "zona");
         dia.Latitud = PayloadJson.Decimal(nueva, "latitud");
         dia.Longitud = PayloadJson.Decimal(nueva, "longitud");
+
+        // D3 (S11): resuelve la dirección pendiente de los paquetes del corte D-1 de ese día.
+        foreach (var paquete in await _paquetes.ObtenerPorPacienteYFechaAsync(pacienteId, fecha, cancellationToken))
+        {
+            if (paquete.Etiqueta.DireccionPendiente)
+                paquete.ResolverDireccion(dia.Direccion);
+        }
 
         _logger.LogInformation("[Integración RabbitMQ] Dirección del {Fecha} cambiada para el paciente {PacienteId}: {Direccion}.",
             fecha, pacienteId, dia.Direccion);

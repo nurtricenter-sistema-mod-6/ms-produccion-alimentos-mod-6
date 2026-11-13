@@ -1,3 +1,4 @@
+using MsProduccionAlimentos.Domain.Errores;
 using Moq;
 using MsProduccionAlimentos.Application.Commands.ArmarPaquete;
 using MsProduccionAlimentos.Application.Interfaces;
@@ -83,7 +84,7 @@ public class ArmarPaqueteCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_PacienteIdVacio_LanzaArgumentException()
+    public async Task Handle_PacienteIdVacio_LanzaDomainException()
     {
         // Arrange
         var repoMock = new Mock<IPaqueteRepository>();
@@ -100,6 +101,7 @@ public class ArmarPaqueteCommandHandlerTests
         var handler = new ArmarPaqueteCommandHandler(repoMock.Object, uowMock.Object);
 
         // Act & Assert
-        await Assert.ThrowsAsync<ArgumentException>(() => handler.Handle(command, CancellationToken.None));
+        var ex = await Assert.ThrowsAsync<DomainException>(() => handler.Handle(command, CancellationToken.None));
+        Assert.Equal("PACIENTE_REQUERIDO", ex.Codigo);
     }
 }

@@ -1,3 +1,4 @@
+using MsProduccionAlimentos.Domain.Errores;
 using Moq;
 using MsProduccionAlimentos.Application.Commands.CancelarOrden;
 using MsProduccionAlimentos.Application.Interfaces;
@@ -34,7 +35,7 @@ public class CancelarOrdenCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_OrdenNoExiste_LanzaInvalidOperationException()
+    public async Task Handle_OrdenNoExiste_LanzaDomainException()
     {
         // Arrange
         var repoMock = new Mock<IOrdenRepository>();
@@ -47,7 +48,8 @@ public class CancelarOrdenCommandHandlerTests
         var handler = new CancelarOrdenCommandHandler(repoMock.Object, uowMock.Object, outboxMock.Object);
 
         // Act & Assert
-        await Assert.ThrowsAsync<InvalidOperationException>(() => handler.Handle(command, CancellationToken.None));
+        var ex = await Assert.ThrowsAsync<DomainException>(() => handler.Handle(command, CancellationToken.None));
+        Assert.Equal("ORDEN_NO_ENCONTRADA", ex.Codigo);
     }
 
     [Fact]

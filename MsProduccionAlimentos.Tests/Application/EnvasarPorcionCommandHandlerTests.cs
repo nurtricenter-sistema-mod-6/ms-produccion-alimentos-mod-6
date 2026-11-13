@@ -1,3 +1,4 @@
+using MsProduccionAlimentos.Domain.Errores;
 using Moq;
 using MsProduccionAlimentos.Application.Commands.EnvasarPorcion;
 using MsProduccionAlimentos.Application.Interfaces;
@@ -41,7 +42,7 @@ public class EnvasarPorcionCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_PaqueteNoExiste_LanzaInvalidOperationException()
+    public async Task Handle_PaqueteNoExiste_LanzaDomainException()
     {
         // Arrange
         var repoMock = new Mock<IPaqueteRepository>();
@@ -53,11 +54,12 @@ public class EnvasarPorcionCommandHandlerTests
         var handler = new EnvasarPorcionCommandHandler(repoMock.Object, uowMock.Object);
 
         // Act & Assert
-        await Assert.ThrowsAsync<InvalidOperationException>(() => handler.Handle(command, CancellationToken.None));
+        var ex = await Assert.ThrowsAsync<DomainException>(() => handler.Handle(command, CancellationToken.None));
+        Assert.Equal("PAQUETE_NO_ENCONTRADO", ex.Codigo);
     }
 
     [Fact]
-    public async Task Handle_PorcionNoExisteEnPaquete_LanzaInvalidOperationException()
+    public async Task Handle_PorcionNoExisteEnPaquete_LanzaDomainException()
     {
         // Arrange
         var paquete = CrearPaqueteConPorcion(out _);
@@ -71,6 +73,7 @@ public class EnvasarPorcionCommandHandlerTests
         var handler = new EnvasarPorcionCommandHandler(repoMock.Object, uowMock.Object);
 
         // Act & Assert
-        await Assert.ThrowsAsync<InvalidOperationException>(() => handler.Handle(command, CancellationToken.None));
+        var ex = await Assert.ThrowsAsync<DomainException>(() => handler.Handle(command, CancellationToken.None));
+        Assert.Equal("PORCION_NO_ENCONTRADA", ex.Codigo);
     }
 }

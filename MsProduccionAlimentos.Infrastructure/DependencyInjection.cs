@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using MsProduccionAlimentos.Application.Interfaces;
 using Microsoft.Extensions.Logging;
 using MsProduccionAlimentos.Application.IntegrationEvents.Manejadores;
@@ -18,6 +19,9 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
+        // S21: reloj inyectable; los tests lo reemplazan por uno fijo.
+        services.TryAddSingleton(TimeProvider.System);
+
         services.AddDbContext<NurTricenterDbContext>(options =>
             options.UseSqlServer(
                 configuration.GetConnectionString("DefaultConnection"),
@@ -29,8 +33,6 @@ public static class DependencyInjection
         services.AddScoped<IOrdenRepository, OrdenRepository>();
         services.AddScoped<IPaqueteRepository, PaqueteRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
-        services.AddScoped<INurTricenterDbContext>(sp =>
-            sp.GetRequiredService<NurTricenterDbContext>());
 
         // Mensajería (RabbitMQ, exchange topic "nurtricenter.events"). Toda la comunicación
         // con los demás microservicios es asíncrona por aquí; no hay llamadas HTTP entre servicios.
@@ -50,15 +52,19 @@ public static class DependencyInjection
         // los paquetes y armar paquetes.listos para Logística.
         services.AddScoped<IReceivedIntegrationEventsStore, EfReceivedIntegrationEventsStore>();
         services.AddScoped<IReplicaCateringStore, ReplicaCateringStore>();
+        services.AddScoped<IReplicaPlanesStore, ReplicaPlanesStore>();
+        services.AddSingleton<ProcesadorEventosIntegracion>();
         services.AddHostedService<ConsumidorEventosIntegracion>();
         services.AddScoped<IManejadorEventoIntegracion, ServicioContratadoManejador>();
         services.AddScoped<IManejadorEventoIntegracion, CalendarioCreadoManejador>();
         services.AddScoped<IManejadorEventoIntegracion, DireccionEntregaCambiadaManejador>();
+        services.AddScoped<IManejadorEventoIntegracion, EntregasDelDiaConfirmadasManejador>();
+        services.AddScoped<IManejadorEventoIntegracion, PlanNutricionalActualizadoManejador>();
+        services.AddScoped<IManejadorEventoIntegracion, ContratoAnuladoManejador>();
         AgregarBitacora(services, "paciente.registrado", "Paciente registrado (ms-pacientes-evaluacion)");
         AgregarBitacora(services, "dia_sin_entrega.marcado", "Día sin entrega (ms-catering)");
         AgregarBitacora(services, "calendario.cancelado", "Calendario de entregas cancelado (ms-catering)");
         AgregarBitacora(services, "calendario.completado", "Calendario de entregas completado (ms-catering)");
-        AgregarBitacora(services, "plan_nutricional.actualizado", "Plan nutricional actualizado (ms-plan-nutricional)");
 
         return services;
     }

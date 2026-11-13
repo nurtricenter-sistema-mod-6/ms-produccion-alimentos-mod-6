@@ -1,4 +1,5 @@
 using MediatR;
+using MsProduccionAlimentos.Domain.Errores;
 using MsProduccionAlimentos.Application.Interfaces;
 using MsProduccionAlimentos.Application.IntegrationEvents;
 using MsProduccionAlimentos.Domain.Events;
@@ -25,7 +26,7 @@ public class CancelarOrdenCommandHandler : IRequestHandler<CancelarOrdenCommand,
     public async Task<Unit> Handle(CancelarOrdenCommand request, CancellationToken cancellationToken)
     {
         var orden = await _repository.ObtenerPorId(OrdenId.De(request.OrdenId))
-            ?? throw new InvalidOperationException($"No se encontró la orden con Id '{request.OrdenId}'.");
+            ?? throw ErroresProduccion.OrdenNoEncontrada(request.OrdenId);
 
         orden.Cancelar(request.Motivo);
 

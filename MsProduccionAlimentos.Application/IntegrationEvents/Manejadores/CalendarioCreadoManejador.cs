@@ -33,11 +33,24 @@ public sealed class CalendarioCreadoManejador : IManejadorEventoIntegracion
             _replica.AgregarPaciente(paciente);
         }
 
-        paciente.Direccion = PayloadJson.Texto(direccion, "direccion");
-        paciente.Referencia = PayloadJson.TextoOpcional(direccion, "referencia");
-        paciente.Zona = PayloadJson.TextoOpcional(direccion, "zona");
-        paciente.Latitud = PayloadJson.Decimal(direccion, "latitud");
-        paciente.Longitud = PayloadJson.Decimal(direccion, "longitud");
+        // INC-3: con direccion_pendiente el texto ("Por definir") no es una dirección real, así que
+        // la réplica queda sin dirección (D6). Si el campo no viene, la dirección es la publicada.
+        if (PayloadJson.Booleano(evento, false, "direccion_pendiente", "direccionPendiente"))
+        {
+            paciente.Direccion = null;
+            paciente.Referencia = null;
+            paciente.Zona = null;
+            paciente.Latitud = null;
+            paciente.Longitud = null;
+        }
+        else
+        {
+            paciente.Direccion = PayloadJson.Texto(direccion, "direccion");
+            paciente.Referencia = PayloadJson.TextoOpcional(direccion, "referencia");
+            paciente.Zona = PayloadJson.TextoOpcional(direccion, "zona");
+            paciente.Latitud = PayloadJson.Decimal(direccion, "latitud");
+            paciente.Longitud = PayloadJson.Decimal(direccion, "longitud");
+        }
 
         _logger.LogInformation("[Integración RabbitMQ] Calendario de entregas creado para el paciente {PacienteId} ({Direccion}).",
             pacienteId, paciente.Direccion);

@@ -1,3 +1,4 @@
+using MsProduccionAlimentos.Domain.Errores;
 using Moq;
 using MsProduccionAlimentos.Application.Commands.EntregarALogistica;
 using MsProduccionAlimentos.Application.Interfaces;
@@ -40,7 +41,7 @@ public class EntregarALogisticaCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_PaqueteNoExiste_LanzaInvalidOperationException()
+    public async Task Handle_PaqueteNoExiste_LanzaDomainException()
     {
         // Arrange
         var repoMock = new Mock<IPaqueteRepository>();
@@ -52,11 +53,12 @@ public class EntregarALogisticaCommandHandlerTests
         var handler = new EntregarALogisticaCommandHandler(repoMock.Object, uowMock.Object, new Mock<IIntegrationEventOutbox>().Object, new Mock<IReplicaCateringStore>().Object);
 
         // Act & Assert
-        await Assert.ThrowsAsync<InvalidOperationException>(() => handler.Handle(command, CancellationToken.None));
+        var ex = await Assert.ThrowsAsync<DomainException>(() => handler.Handle(command, CancellationToken.None));
+        Assert.Equal("PAQUETE_NO_ENCONTRADO", ex.Codigo);
     }
 
     [Fact]
-    public async Task Handle_PaqueteConPorcionSinEnvasar_LanzaInvalidOperationException()
+    public async Task Handle_PaqueteConPorcionSinEnvasar_LanzaDomainException()
     {
         // Arrange — una porción sin envasar impide que MarcarListo() complete
         var paquete = CrearPaqueteSinPorciones();
@@ -71,6 +73,7 @@ public class EntregarALogisticaCommandHandlerTests
         var handler = new EntregarALogisticaCommandHandler(repoMock.Object, uowMock.Object, new Mock<IIntegrationEventOutbox>().Object, new Mock<IReplicaCateringStore>().Object);
 
         // Act & Assert
-        await Assert.ThrowsAsync<InvalidOperationException>(() => handler.Handle(command, CancellationToken.None));
+        var ex = await Assert.ThrowsAsync<DomainException>(() => handler.Handle(command, CancellationToken.None));
+        Assert.Equal("PORCIONES_SIN_ENVASAR", ex.Codigo);
     }
 }

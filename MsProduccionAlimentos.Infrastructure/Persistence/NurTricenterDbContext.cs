@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using MsProduccionAlimentos.Application.Interfaces;
 using MsProduccionAlimentos.Application.ReadModels;
 using MsProduccionAlimentos.Domain.Aggregates;
 using MsProduccionAlimentos.Domain.Enums;
@@ -9,9 +8,27 @@ using MsProduccionAlimentos.Infrastructure.Outbox;
 
 namespace MsProduccionAlimentos.Infrastructure.Persistence;
 
-public class NurTricenterDbContext : DbContext, INurTricenterDbContext
+public class NurTricenterDbContext : DbContext
 {
-    public NurTricenterDbContext(DbContextOptions<NurTricenterDbContext> options) : base(options) { }
+    private readonly TimeProvider _reloj;
+
+    public NurTricenterDbContext(DbContextOptions<NurTricenterDbContext> options, TimeProvider reloj) : base(options)
+    {
+        _reloj = reloj;
+    }
+
+    // S23: las fechas de auditoría se fijan aquí, nunca en el handler.
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        Auditoria.Aplicar(ChangeTracker, _reloj);
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        Auditoria.Aplicar(ChangeTracker, _reloj);
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
 
     public DbSet<OrdenProduccion> OrdenesProd => Set<OrdenProduccion>();
     public DbSet<Paquete> Paquetes => Set<Paquete>();
@@ -19,9 +36,11 @@ public class NurTricenterDbContext : DbContext, INurTricenterDbContext
     public DbSet<EventoProcesado> EventosProcesados => Set<EventoProcesado>();
     public DbSet<PacienteCatering> PacientesCatering => Set<PacienteCatering>();
     public DbSet<DireccionEntregaDia> DireccionesEntregaDia => Set<DireccionEntregaDia>();
+    public DbSet<PlanReplica> PlanesReplica => Set<PlanReplica>();
+    public DbSet<DiaPlanReplica> DiasPlanReplica => Set<DiaPlanReplica>();
 
-    IQueryable<OrdenProduccion> INurTricenterDbContext.OrdenesProd => OrdenesProd;
-    IQueryable<Paquete> INurTricenterDbContext.Paquetes => Paquetes;
+    /// <summary>D5 (S11): una sola orden de corte por fecha. El consumidor reconoce este nombre.</summary>
+    public const string IndiceOrdenCortePorFecha = "UX_OrdenesProd_Fecha_Corte";
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -41,8 +60,20 @@ public class NurTricenterDbContext : DbContext, INurTricenterDbContext
             entity.Property(o => o.Id)
                 .HasConversion(id => id.Valor, guid => OrdenId.De(guid));
 
-            entity.Property(o => o.EncargadoCocinaId)
+            // Null en la orden del corte D-1 (D6: nunca Guid.Empty).
+            entity.Property(o => o.EncargadoCocinaId);
+
+            entity.Property(o => o.Origen)
+                .HasConversion(o => o == OrigenOrden.Corte ? "CORTE" : "MANUAL", s => s == "CORTE" ? OrigenOrden.Corte : OrigenOrden.Manual)
+                .HasMaxLength(10)
+                .HasDefaultValue(OrigenOrden.Manual)
+                .HasSentinel(OrigenOrden.Manual)
                 .IsRequired();
+
+            entity.HasIndex(o => o.Fecha)
+                .IsUnique()
+                .HasFilter("[Origen] = 'CORTE'")
+                .HasDatabaseName(IndiceOrdenCortePorFecha);
 
             entity.Property(o => o.LoteProduccion)
                 .HasMaxLength(100)
@@ -56,6 +87,8 @@ public class NurTricenterDbContext : DbContext, INurTricenterDbContext
             entity.Property(o => o.Fecha)
                 .IsRequired();
 
+            Auditoria.Configurar(entity);
+
             entity.OwnsMany(o => o.Items, item =>
             {
                 item.ToTable("OrdenItems");
@@ -67,6 +100,7 @@ public class NurTricenterDbContext : DbContext, INurTricenterDbContext
                 item.Property(i => i.RecetaId).IsRequired();
                 item.Property(i => i.CantidadRequerida).IsRequired();
                 item.Property(i => i.CantidadPreparada).IsRequired();
+                Auditoria.Configurar(item);
 
                 item.WithOwner().HasForeignKey("OrdenProduccionId");
             });
@@ -94,6 +128,7 @@ public class NurTricenterDbContext : DbContext, INurTricenterDbContext
                 .IsRequired();
 
             entity.Property(p => p.Fecha).IsRequired();
+            Auditoria.Configurar(entity);
 
             entity.Property(p => p.Estado)
                 .HasConversion<string>()
@@ -104,17 +139,20 @@ public class NurTricenterDbContext : DbContext, INurTricenterDbContext
             {
                 etiqueta.Property(e => e.NombrePaciente)
                     .HasColumnName("Etiqueta_NombrePaciente")
-                    .HasMaxLength(200)
-                    .IsRequired();
+                    .HasMaxLength(200);
                 etiqueta.Property(e => e.DireccionEntrega)
                     .HasColumnName("Etiqueta_DireccionEntrega")
-                    .HasMaxLength(300)
-                    .IsRequired();
+                    .HasMaxLength(300);
                 etiqueta.Property(e => e.NumeroId)
                     .HasColumnName("Etiqueta_NumeroId")
-                    .HasMaxLength(50)
-                    .IsRequired();
+                    .HasMaxLength(50);
+                // D3: null = dato pendiente; las banderas se derivan, no se guardan.
+                etiqueta.Ignore(e => e.DireccionPendiente);
+                etiqueta.Ignore(e => e.DatosPacientePendientes);
             });
+
+            // La etiqueta siempre existe aunque todos sus datos estén pendientes.
+            entity.Navigation(p => p.Etiqueta).IsRequired();
 
             entity.OwnsMany(p => p.Porciones, porcion =>
             {
@@ -127,6 +165,7 @@ public class NurTricenterDbContext : DbContext, INurTricenterDbContext
                 porcion.Property(p => p.RecetaId).IsRequired();
                 porcion.Property(p => p.Cantidad).HasPrecision(10, 2).IsRequired();
                 porcion.Property(p => p.EstaEnvasada).IsRequired();
+                Auditoria.Configurar(porcion);
 
                 porcion.WithOwner().HasForeignKey("PaqueteId");
             });
@@ -176,6 +215,35 @@ public class NurTricenterDbContext : DbContext, INurTricenterDbContext
             entity.Property(p => p.Zona).HasMaxLength(100);
             entity.Property(p => p.Latitud).HasPrecision(9, 6);
             entity.Property(p => p.Longitud).HasPrecision(9, 6);
+        });
+
+        modelBuilder.Entity<PlanReplica>(entity =>
+        {
+            entity.ToTable("PlanesReplica");
+            entity.HasKey(p => p.PlanId);
+            entity.Property(p => p.PlanId).ValueGeneratedNever();
+            entity.HasIndex(p => p.PacienteId);
+            entity.HasMany(p => p.Dias).WithOne().HasForeignKey(d => d.PlanId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<DiaPlanReplica>(entity =>
+        {
+            entity.ToTable("DiasPlanReplica");
+            entity.HasKey(d => d.Id);
+            entity.Property(d => d.Id).ValueGeneratedNever();
+            entity.HasIndex(d => new { d.PlanId, d.Fecha });
+            entity.HasMany(d => d.Recetas).WithOne().HasForeignKey(r => r.DiaId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<RecetaDiaPlanReplica>(entity =>
+        {
+            entity.ToTable("RecetasDiaPlanReplica");
+            entity.HasKey(r => r.Id);
+            entity.Property(r => r.Id).ValueGeneratedNever();
+            entity.Property(r => r.TipoComida).IsRequired().HasMaxLength(50);
+            entity.Property(r => r.Nombre).IsRequired().HasMaxLength(200);
+            entity.Property(r => r.Cantidad).HasPrecision(10, 2);
+            entity.Property(r => r.Unidad).HasMaxLength(30);
         });
 
         modelBuilder.Entity<DireccionEntregaDia>(entity =>

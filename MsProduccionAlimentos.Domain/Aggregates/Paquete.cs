@@ -1,4 +1,5 @@
 using MsProduccionAlimentos.Domain.Entities;
+using MsProduccionAlimentos.Domain.Errores;
 using MsProduccionAlimentos.Domain.Enums;
 using MsProduccionAlimentos.Domain.ValueObjects;
 
@@ -12,59 +13,84 @@ public class Paquete
     public Guid PacienteId { get; }
     public OrdenId OrdenId { get; }
     public DateOnly Fecha { get; }
-    public Etiqueta Etiqueta { get; }
+    public Etiqueta Etiqueta { get; private set; }
     public EstadoPaquete Estado { get; private set; }
     public IReadOnlyList<Porcion> Porciones => _porciones.AsReadOnly();
 
     private Paquete() { Etiqueta = null!; }  // EF Core
 
-    private Paquete(PaqueteId id, Guid pacienteId, OrdenId ordenId, Etiqueta etiqueta, DateOnly fecha)
+    private Paquete(PaqueteId id, Guid pacienteId, OrdenId ordenId, Etiqueta etiqueta, DateOnly fecha, EstadoPaquete estado)
     {
         Id = id;
         PacienteId = pacienteId;
         OrdenId = ordenId;
         Fecha = fecha;
         Etiqueta = etiqueta;
-        Estado = EstadoPaquete.EnPreparacion;
+        Estado = estado;
     }
 
     public static Paquete Armar(Guid pacienteId, OrdenId ordenId, Etiqueta etiqueta, DateOnly fecha)
     {
         if (pacienteId == Guid.Empty)
-            throw new ArgumentException("PacienteId no puede ser un Guid vacío.", nameof(pacienteId));
+            throw ErroresProduccion.PacienteRequerido();
 
-        return new(PaqueteId.Crear(), pacienteId, ordenId, etiqueta, fecha);
+        return new(PaqueteId.Crear(), pacienteId, ordenId, etiqueta, fecha, EstadoPaquete.EnPreparacion);
     }
 
+    /// <summary>
+    /// D2 (S11): paquete del corte D-1 sin recetas resueltas (sin plan o sin réplica del día).
+    /// Se produce sin porciones; no puede marcarse listo mientras siga pendiente.
+    /// </summary>
+    public static Paquete ArmarPendienteRecetas(Guid pacienteId, OrdenId ordenId, Etiqueta etiqueta, DateOnly fecha)
+    {
+        if (pacienteId == Guid.Empty)
+            throw ErroresProduccion.PacienteRequerido();
+
+        return new(PaqueteId.Crear(), pacienteId, ordenId, etiqueta, fecha, EstadoPaquete.PendienteRecetas);
+    }
+
+    /// <summary>
+    /// Cocina agrega una porción. En un paquete PendienteRecetas (D2) es la forma de cargar a mano
+    /// las recetas que el corte no pudo resolver: la primera porción lo pasa a EnPreparacion.
+    /// </summary>
     public Porcion AgregarPorcion(Guid recetaId, decimal cantidad)
     {
-        if (Estado != EstadoPaquete.EnPreparacion)
-            throw new InvalidOperationException(
-                $"No se pueden agregar porciones a un paquete en estado '{Estado}'.");
+        if (Estado != EstadoPaquete.EnPreparacion && Estado != EstadoPaquete.PendienteRecetas)
+            throw ErroresProduccion.PaqueteNoEnPreparacion(Estado.ToString());
         var porcion = Porcion.Crear(recetaId, cantidad);
         _porciones.Add(porcion);
+        Estado = EstadoPaquete.EnPreparacion;
         return porcion;
     }
 
     public void MarcarListo()
     {
-        var sinEnvasar = _porciones.Where(p => !p.EstaEnvasada).ToList();
-        if (sinEnvasar.Count != 0)
-        {
-            var ids = string.Join(", ", sinEnvasar.Select(p => p.Id.Valor));
-            throw new InvalidOperationException(
-                $"No se puede marcar el paquete como listo: las siguientes porciones no están envasadas: {ids}.");
-        }
+        if (Estado == EstadoPaquete.PendienteRecetas)
+            throw ErroresProduccion.RecetasPendientes();
+        if (_porciones.Any(p => !p.EstaEnvasada))
+            throw ErroresProduccion.PorcionesSinEnvasar();
 
         Estado = EstadoPaquete.Listo;
     }
 
     public void EntregarALogistica()
     {
+        // D3 (S11): la comida se produce, pero logística no recibe un paquete sin dirección ni
+        // un paquete sin nombre o CI en la etiqueta.
+        if (Etiqueta.DireccionPendiente)
+            throw ErroresProduccion.DireccionPendiente();
+        if (Etiqueta.DatosPacientePendientes)
+            throw ErroresProduccion.DatosPacientePendientes();
         if (Estado != EstadoPaquete.Listo)
-            throw new InvalidOperationException(
-                $"No se puede entregar a logística un paquete en estado '{Estado}'. Debe estar en estado 'Listo'.");
+            throw ErroresProduccion.PaqueteNoListo(Estado.ToString());
 
         Estado = EstadoPaquete.EntregadoLogistica;
     }
+
+    /// <summary>D3: direccion_entrega.cambiada resuelve la dirección pendiente del día.</summary>
+    public void ResolverDireccion(string direccionEntrega) => Etiqueta = Etiqueta.ConDireccion(direccionEntrega);
+
+    /// <summary>D3: completa el nombre y el CI cuando la réplica de servicio.contratado los trae.</summary>
+    public void CompletarDatosPaciente(string nombrePaciente, string numeroId) =>
+        Etiqueta = Etiqueta.ConDatosPaciente(nombrePaciente, numeroId);
 }

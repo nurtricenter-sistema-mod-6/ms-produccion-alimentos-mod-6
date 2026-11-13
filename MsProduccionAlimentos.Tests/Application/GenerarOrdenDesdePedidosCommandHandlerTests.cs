@@ -1,3 +1,4 @@
+using MsProduccionAlimentos.Domain.Errores;
 using Moq;
 using MsProduccionAlimentos.Application.Commands.GenerarOrdenDesdePedidos;
 using MsProduccionAlimentos.Application.Interfaces;
@@ -62,7 +63,7 @@ public class GenerarOrdenDesdePedidosCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ListaPedidosVacia_LanzaArgumentException()
+    public async Task Handle_ListaPedidosVacia_LanzaDomainException()
     {
         // Arrange
         var ordenRepoMock = new Mock<IOrdenRepository>();
@@ -77,7 +78,8 @@ public class GenerarOrdenDesdePedidosCommandHandlerTests
         var handler = new GenerarOrdenDesdePedidosCommandHandler(ordenRepoMock.Object, paqueteRepoMock.Object, uowMock.Object);
 
         // Act & Assert
-        await Assert.ThrowsAsync<ArgumentException>(() => handler.Handle(command, CancellationToken.None));
+        var ex = await Assert.ThrowsAsync<DomainException>(() => handler.Handle(command, CancellationToken.None));
+        Assert.Equal("PEDIDOS_REQUERIDOS", ex.Codigo);
     }
 
     [Fact]

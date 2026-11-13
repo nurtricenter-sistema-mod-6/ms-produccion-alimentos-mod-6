@@ -21,4 +21,7 @@ public class PaqueteRepository : IPaqueteRepository
         => await _context.Paquetes
             .FirstOrDefaultAsync(p => p.Id == id);
 
+    public Task<List<Paquete>> ObtenerPorPacienteYFechaAsync(Guid pacienteId, DateOnly fecha, CancellationToken cancellationToken = default)
+        => _context.Paquetes.Where(p => p.PacienteId == pacienteId && p.Fecha == fecha).ToListAsync(cancellationToken);
+
 }

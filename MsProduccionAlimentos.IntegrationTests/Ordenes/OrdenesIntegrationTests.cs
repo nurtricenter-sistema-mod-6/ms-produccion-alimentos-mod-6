@@ -11,7 +11,8 @@ using Xunit;
 
 namespace MsProduccionAlimentos.IntegrationTests.Ordenes;
 
-public class OrdenesIntegrationTests : IClassFixture<OrdenesApiFactory>, IAsyncLifetime
+[Collection(ColeccionApi.Nombre)]
+public class OrdenesIntegrationTests : IAsyncLifetime
 {
     private readonly HttpClient _client;
     private readonly OrdenesApiFactory _factory;
@@ -97,7 +98,7 @@ public class OrdenesIntegrationTests : IClassFixture<OrdenesApiFactory>, IAsyncL
         Assert.NotNull(body.PaqueteIds);
         Assert.Equal(2, body.PaqueteIds.Count);
 
-        // Assert — Persistencia (ToList en memoria para evitar limitación de traducción de SQLite con Value Objects)
+        // Assert — Persistencia
         using var scope = _factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<NurTricenterDbContext>();
 
@@ -162,7 +163,7 @@ public class OrdenesIntegrationTests : IClassFixture<OrdenesApiFactory>, IAsyncL
         Assert.NotNull(body);
         Assert.NotEqual(Guid.Empty, body.Id);
 
-        // Assert — Persistencia (ToList en memoria para evitar limitación de traducción de SQLite con Value Objects)
+        // Assert — Persistencia
         using var scope = _factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<NurTricenterDbContext>();
 

@@ -1,3 +1,4 @@
+using MsProduccionAlimentos.Domain.Errores;
 using Moq;
 using MsProduccionAlimentos.Application.Commands.MarcarItemPreparado;
 using MsProduccionAlimentos.Application.Interfaces;
@@ -40,7 +41,7 @@ public class MarcarItemPreparadoCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_OrdenNoExiste_LanzaInvalidOperationException()
+    public async Task Handle_OrdenNoExiste_LanzaDomainException()
     {
         // Arrange
         var repoMock = new Mock<IOrdenRepository>();
@@ -52,11 +53,12 @@ public class MarcarItemPreparadoCommandHandlerTests
         var handler = new MarcarItemPreparadoCommandHandler(repoMock.Object, uowMock.Object);
 
         // Act & Assert
-        await Assert.ThrowsAsync<InvalidOperationException>(() => handler.Handle(command, CancellationToken.None));
+        var ex = await Assert.ThrowsAsync<DomainException>(() => handler.Handle(command, CancellationToken.None));
+        Assert.Equal("ORDEN_NO_ENCONTRADA", ex.Codigo);
     }
 
     [Fact]
-    public async Task Handle_ItemNoExisteEnOrden_LanzaInvalidOperationException()
+    public async Task Handle_ItemNoExisteEnOrden_LanzaDomainException()
     {
         // Arrange
         var orden = CrearOrdenConItem(out _);
@@ -70,6 +72,7 @@ public class MarcarItemPreparadoCommandHandlerTests
         var handler = new MarcarItemPreparadoCommandHandler(repoMock.Object, uowMock.Object);
 
         // Act & Assert
-        await Assert.ThrowsAsync<InvalidOperationException>(() => handler.Handle(command, CancellationToken.None));
+        var ex = await Assert.ThrowsAsync<DomainException>(() => handler.Handle(command, CancellationToken.None));
+        Assert.Equal("ITEM_ORDEN_NO_ENCONTRADO", ex.Codigo);
     }
 }

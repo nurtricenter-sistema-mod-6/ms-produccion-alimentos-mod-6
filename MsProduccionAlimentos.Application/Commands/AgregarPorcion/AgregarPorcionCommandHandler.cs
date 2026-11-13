@@ -1,4 +1,5 @@
 using MediatR;
+using MsProduccionAlimentos.Domain.Errores;
 using MsProduccionAlimentos.Application.Interfaces;
 using MsProduccionAlimentos.Domain.ValueObjects;
 
@@ -18,7 +19,7 @@ public class AgregarPorcionCommandHandler : IRequestHandler<AgregarPorcionComman
     public async Task<Guid> Handle(AgregarPorcionCommand request, CancellationToken cancellationToken)
     {
         var paquete = await _repository.ObtenerPorId(PaqueteId.De(request.PaqueteId))
-            ?? throw new InvalidOperationException($"No se encontró el paquete con Id '{request.PaqueteId}'.");
+            ?? throw ErroresProduccion.PaqueteNoEncontrado(request.PaqueteId);
 
         var porcion = paquete.AgregarPorcion(request.RecetaId, request.Cantidad);
         await _unitOfWork.GuardarCambios(cancellationToken);

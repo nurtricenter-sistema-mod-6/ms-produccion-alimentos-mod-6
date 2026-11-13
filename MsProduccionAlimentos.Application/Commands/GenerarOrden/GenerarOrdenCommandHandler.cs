@@ -1,6 +1,7 @@
 using MediatR;
 using MsProduccionAlimentos.Application.Interfaces;
 using MsProduccionAlimentos.Domain.Aggregates;
+using MsProduccionAlimentos.Domain.Errores;
 
 namespace MsProduccionAlimentos.Application.Commands.GenerarOrden;
 
@@ -22,8 +23,12 @@ public class GenerarOrdenCommandHandler : IRequestHandler<GenerarOrdenCommand, G
             request.LoteProduccion,
             request.Fecha);
 
-        foreach (var item in request.Items)
+        foreach (var item in request.Items ?? [])
+        {
+            if (item is null)
+                throw ErroresProduccion.ElementoNulo("items");
             orden.AgregarItem(item.RecetaId, item.CantidadRequerida);
+        }
 
         await _repository.Agregar(orden);
         await _unitOfWork.GuardarCambios(cancellationToken);

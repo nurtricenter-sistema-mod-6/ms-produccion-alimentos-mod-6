@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using MsProduccionAlimentos.Application.Interfaces;
 using MsProduccionAlimentos.Domain.Aggregates;
+using MsProduccionAlimentos.Domain.Enums;
 using MsProduccionAlimentos.Domain.ValueObjects;
 
 namespace MsProduccionAlimentos.Infrastructure.Persistence.Repositories;
@@ -23,5 +24,8 @@ public class OrdenRepository : IOrdenRepository
 
     public async Task<List<OrdenProduccion>> ObtenerTodos()
         => await _context.OrdenesProd.ToListAsync();
+
+    public Task<bool> ExisteOrdenDeCorteAsync(DateOnly fecha, CancellationToken cancellationToken = default)
+        => _context.OrdenesProd.AnyAsync(o => o.Origen == OrigenOrden.Corte && o.Fecha == fecha, cancellationToken);
 
 }

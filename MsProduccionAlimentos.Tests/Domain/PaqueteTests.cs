@@ -1,3 +1,4 @@
+using MsProduccionAlimentos.Domain.Errores;
 using MsProduccionAlimentos.Domain.Aggregates;
 using MsProduccionAlimentos.Domain.Enums;
 using MsProduccionAlimentos.Domain.ValueObjects;
@@ -45,7 +46,7 @@ public class PaqueteTests
     }
 
     [Fact]
-    public void AgregarPorcion_CuandoNoEstaEnPreparacion_LanzaInvalidOperationException()
+    public void AgregarPorcion_CuandoNoEstaEnPreparacion_LanzaDomainException()
     {
         // Arrange
         var paquete = Paquete.Armar(Guid.NewGuid(), OrdenIdValido(), EtiquetaValida(), DateOnly.FromDateTime(DateTime.Today));
@@ -54,7 +55,8 @@ public class PaqueteTests
         paquete.MarcarListo();
 
         // Act & Assert
-        Assert.Throws<InvalidOperationException>(() => paquete.AgregarPorcion(Guid.NewGuid(), 30m));
+        var ex = Assert.Throws<DomainException>(() => paquete.AgregarPorcion(Guid.NewGuid(), 30m));
+        Assert.Equal("PAQUETE_NO_EN_PREPARACION", ex.Codigo);
     }
 
     // --- MarcarListo ---
@@ -75,14 +77,15 @@ public class PaqueteTests
     }
 
     [Fact]
-    public void MarcarListo_CuandoHayPorcionSinEnvasar_LanzaInvalidOperationException()
+    public void MarcarListo_CuandoHayPorcionSinEnvasar_LanzaDomainException()
     {
         // Arrange
         var paquete = Paquete.Armar(Guid.NewGuid(), OrdenIdValido(), EtiquetaValida(), DateOnly.FromDateTime(DateTime.Today));
         paquete.AgregarPorcion(Guid.NewGuid(), 200m); // sin envasar
 
         // Act & Assert
-        Assert.Throws<InvalidOperationException>(() => paquete.MarcarListo());
+        var ex = Assert.Throws<DomainException>(() => paquete.MarcarListo());
+        Assert.Equal("PORCIONES_SIN_ENVASAR", ex.Codigo);
     }
 
     // --- EntregarALogistica ---

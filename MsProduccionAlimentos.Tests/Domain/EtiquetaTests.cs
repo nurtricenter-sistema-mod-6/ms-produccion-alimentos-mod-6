@@ -1,3 +1,4 @@
+using MsProduccionAlimentos.Domain.Errores;
 using MsProduccionAlimentos.Domain.ValueObjects;
 
 namespace MsProduccionAlimentos.Tests.Domain;
@@ -15,9 +16,10 @@ public class EtiquetaTests
     }
 
     [Fact]
-    public void Crear_NombrePacienteVacio_LanzaArgumentException()
+    public void Crear_NombrePacienteVacio_LanzaDomainException()
     {
         // Arrange & Act & Assert
-        Assert.Throws<ArgumentException>(() => Etiqueta.Crear("", "Calle 45 #10-20", "98765432"));
+        var ex = Assert.Throws<DomainException>(() => Etiqueta.Crear("", "Calle 45 #10-20", "98765432"));
+        Assert.Equal("NOMBRE_PACIENTE_REQUERIDO", ex.Codigo);
     }
 }

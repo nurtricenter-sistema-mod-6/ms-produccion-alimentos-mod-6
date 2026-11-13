@@ -1,4 +1,5 @@
 using MediatR;
+using MsProduccionAlimentos.Domain.Errores;
 using MsProduccionAlimentos.Application.Interfaces;
 using MsProduccionAlimentos.Domain.ValueObjects;
 
@@ -18,7 +19,7 @@ public class MarcarItemPreparadoCommandHandler : IRequestHandler<MarcarItemPrepa
     public async Task<Unit> Handle(MarcarItemPreparadoCommand request, CancellationToken cancellationToken)
     {
         var orden = await _repository.ObtenerPorId(OrdenId.De(request.OrdenId))
-            ?? throw new InvalidOperationException($"No se encontró la orden con Id '{request.OrdenId}'.");
+            ?? throw ErroresProduccion.OrdenNoEncontrada(request.OrdenId);
 
         orden.MarcarItemPreparado(ItemOrdenId.De(request.ItemOrdenId), request.Cantidad);
 

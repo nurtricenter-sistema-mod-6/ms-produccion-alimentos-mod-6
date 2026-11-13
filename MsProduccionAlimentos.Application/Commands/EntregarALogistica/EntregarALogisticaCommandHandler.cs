@@ -1,4 +1,5 @@
 using MediatR;
+using MsProduccionAlimentos.Domain.Errores;
 using MsProduccionAlimentos.Application.Interfaces;
 using MsProduccionAlimentos.Application.IntegrationEvents;
 using MsProduccionAlimentos.Domain.Aggregates;
@@ -34,8 +35,9 @@ public class EntregarALogisticaCommandHandler : IRequestHandler<EntregarALogisti
     public async Task<Unit> Handle(EntregarALogisticaCommand request, CancellationToken cancellationToken)
     {
         var paquete = await _repository.ObtenerPorId(PaqueteId.De(request.PaqueteId))
-            ?? throw new InvalidOperationException($"No se encontró el paquete con Id '{request.PaqueteId}'.");
+            ?? throw ErroresProduccion.PaqueteNoEncontrado(request.PaqueteId);
 
+        await CompletarPendientesAsync(paquete, cancellationToken);
         paquete.MarcarListo();
         paquete.EntregarALogistica();
 
@@ -46,6 +48,26 @@ public class EntregarALogisticaCommandHandler : IRequestHandler<EntregarALogisti
 
         await _unitOfWork.GuardarCambios(cancellationToken);
         return Unit.Value;
+    }
+
+    // D3 (S11): un paquete del corte D-1 pudo nacer sin nombre/CI (no había servicio.contratado)
+    // o sin dirección. Si la réplica ya los tiene, se completan; si no, el dominio rechaza la
+    // entrega con DATOS_PACIENTE_PENDIENTES o DIRECCION_PENDIENTE (409).
+    private async Task CompletarPendientesAsync(Paquete paquete, CancellationToken cancellationToken)
+    {
+        if (paquete.Etiqueta.DatosPacientePendientes)
+        {
+            var replica = await _replica.ObtenerPacienteAsync(paquete.PacienteId, cancellationToken);
+            if (!string.IsNullOrWhiteSpace(replica?.Nombre) && !string.IsNullOrWhiteSpace(replica.NroIdentificacion))
+                paquete.CompletarDatosPaciente(replica.Nombre, replica.NroIdentificacion);
+        }
+
+        if (paquete.Etiqueta.DireccionPendiente)
+        {
+            var dia = await _replica.ObtenerDireccionDiaAsync(paquete.PacienteId, paquete.Fecha, cancellationToken);
+            if (dia is not null)
+                paquete.ResolverDireccion(dia.Direccion);
+        }
     }
 
     // La dirección sale de la réplica local alimentada por ms-catering: primero el cambio
@@ -60,12 +82,12 @@ public class EntregarALogisticaCommandHandler : IRequestHandler<EntregarALogisti
             ? CrearDireccion(dia.Direccion, dia.Zona, dia.Referencia, dia.Latitud, dia.Longitud)
             : replica?.Direccion is not null
                 ? CrearDireccion(replica.Direccion, replica.Zona, replica.Referencia, replica.Latitud, replica.Longitud)
-                : CrearDireccion(paquete.Etiqueta.DireccionEntrega, null, null, null, null);
+                : CrearDireccion(paquete.Etiqueta.DireccionEntrega!, null, null, null, null);
 
         var etiqueta = new EtiquetaPaquete(
             paquete.Id.Valor,
-            paquete.Etiqueta.NombrePaciente,
-            paquete.Etiqueta.NumeroId,
+            paquete.Etiqueta.NombrePaciente!,
+            paquete.Etiqueta.NumeroId!,
             direccion,
             paquete.Fecha,
             $"NUR-{paquete.Id.Valor:N}");
@@ -73,7 +95,7 @@ public class EntregarALogisticaCommandHandler : IRequestHandler<EntregarALogisti
         var paqueteListo = new PaqueteListo(
             paquete.Id.Valor,
             paquete.PacienteId,
-            paquete.Etiqueta.NombrePaciente,
+            paquete.Etiqueta.NombrePaciente!,
             direccion,
             replica?.ContratoCateringId ?? Guid.Empty,
             etiqueta);

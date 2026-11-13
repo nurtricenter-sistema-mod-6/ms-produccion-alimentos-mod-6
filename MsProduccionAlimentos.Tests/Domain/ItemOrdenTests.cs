@@ -1,3 +1,4 @@
+using MsProduccionAlimentos.Domain.Errores;
 using MsProduccionAlimentos.Domain.Entities;
 
 namespace MsProduccionAlimentos.Tests.Domain;
@@ -20,13 +21,14 @@ public class ItemOrdenTests
     }
 
     [Fact]
-    public void MarcarPreparado_ExcedeCantidadRequerida_LanzaInvalidOperationException()
+    public void MarcarPreparado_ExcedeCantidadRequerida_LanzaDomainException()
     {
         // Arrange
         var item = ItemOrden.Crear(Guid.NewGuid(), 2);
 
         // Act & Assert
-        Assert.Throws<InvalidOperationException>(() => item.MarcarPreparado(3));
+        var ex = Assert.Throws<DomainException>(() => item.MarcarPreparado(3));
+        Assert.Equal("CANTIDAD_EXCEDE_REQUERIDA", ex.Codigo);
     }
 
     // --- EstaCompleto ---

@@ -1,4 +1,5 @@
 using MsProduccionAlimentos.Domain.Entities;
+using MsProduccionAlimentos.Domain.Errores;
 using MsProduccionAlimentos.Domain.Enums;
 using MsProduccionAlimentos.Domain.Events;
 using MsProduccionAlimentos.Domain.ValueObjects;
@@ -13,15 +14,18 @@ public class OrdenProduccion
     public OrdenId Id { get; }
     public DateOnly Fecha { get; }
     public EstadoOrden Estado { get; private set; }
-    public Guid EncargadoCocinaId { get; }
+    // D6: la orden del corte D-1 no tiene encargado asignado; es null, nunca Guid.Empty.
+    public Guid? EncargadoCocinaId { get; }
+    public OrigenOrden Origen { get; }
     public string LoteProduccion { get; }
     public IReadOnlyList<ItemOrden> Items => _items.AsReadOnly();
     public IReadOnlyList<IDomainEvent> EventosOcurridos => _eventos.AsReadOnly();
 
     private OrdenProduccion() { LoteProduccion = null!; }  // EF Core
 
-    private OrdenProduccion(OrdenId id, DateOnly fecha, Guid encargadoCocinaId, string loteProduccion)
+    private OrdenProduccion(OrdenId id, DateOnly fecha, Guid? encargadoCocinaId, string loteProduccion, OrigenOrden origen)
     {
+        Origen = origen;
         Id = id;
         Fecha = fecha;
         Estado = EstadoOrden.Pendiente;
@@ -32,18 +36,24 @@ public class OrdenProduccion
     public static OrdenProduccion Generar(Guid encargadoCocinaId, string loteProduccion, DateOnly fecha)
     {
         if (encargadoCocinaId == Guid.Empty)
-            throw new ArgumentException("El encargado de cocina no puede ser un Guid vacío.", nameof(encargadoCocinaId));
+            throw ErroresProduccion.EncargadoCocinaRequerido();
         if (string.IsNullOrWhiteSpace(loteProduccion))
-            throw new ArgumentException("El lote de producción no puede estar vacío.", nameof(loteProduccion));
+            throw ErroresProduccion.LoteProduccionRequerido();
 
-        return new(OrdenId.Crear(), fecha, encargadoCocinaId, loteProduccion);
+        return new(OrdenId.Crear(), fecha, encargadoCocinaId, loteProduccion, OrigenOrden.Manual);
     }
+
+    /// <summary>
+    /// S11: orden del corte D-1 (entregas_del_dia.confirmadas). Hay una sola por fecha (D5: índice
+    /// único filtrado sobre Fecha con Origen = CORTE); el lote se deriva de la fecha.
+    /// </summary>
+    public static OrdenProduccion CrearDesdeCorte(DateOnly fecha) =>
+        new(OrdenId.Crear(), fecha, null, $"CORTE-{fecha:yyyyMMdd}", OrigenOrden.Corte);
 
     public void AgregarItem(Guid recetaId, int cantidadRequerida)
     {
         if (Estado != EstadoOrden.Pendiente)
-            throw new InvalidOperationException(
-                $"No se pueden agregar items a una orden en estado '{Estado}'.");
+            throw ErroresProduccion.OrdenNoPendiente(Estado.ToString());
 
         _items.Add(ItemOrden.Crear(recetaId, cantidadRequerida));
     }
@@ -51,21 +61,15 @@ public class OrdenProduccion
     public void MarcarItemPreparado(ItemOrdenId itemOrdenId, int cantidad)
     {
         var item = _items.FirstOrDefault(i => i.Id.Equals(itemOrdenId))
-            ?? throw new InvalidOperationException(
-                $"No se encontró el item con Id '{itemOrdenId.Valor}' en la orden.");
+            ?? throw ErroresProduccion.ItemOrdenNoEncontrado(itemOrdenId.Valor);
 
         item.MarcarPreparado(cantidad);
     }
 
     public void Completar()
     {
-        var incompletos = _items.Where(i => !i.EstaCompleto()).ToList();
-        if (incompletos.Count != 0)
-        {
-            var ids = string.Join(", ", incompletos.Select(i => i.Id.Valor));
-            throw new InvalidOperationException(
-                $"No se puede completar la orden: los siguientes items aún no están listos: {ids}.");
-        }
+        if (_items.Any(i => !i.EstaCompleto()))
+            throw ErroresProduccion.OrdenConItemsIncompletos();
 
         Estado = EstadoOrden.Completada;
     }
@@ -73,9 +77,9 @@ public class OrdenProduccion
     public void Cancelar(string motivo)
     {
         if (Estado == EstadoOrden.Completada)
-            throw new InvalidOperationException("No se puede cancelar una orden ya completada.");
+            throw ErroresProduccion.OrdenYaCompletada();
         if (string.IsNullOrWhiteSpace(motivo))
-            throw new ArgumentException("Se debe indicar un motivo para cancelar la orden.", nameof(motivo));
+            throw ErroresProduccion.MotivoCancelacionRequerido();
 
         Estado = EstadoOrden.Cancelada;
         _eventos.Add(OrdenCancelada.Crear(Id, motivo));

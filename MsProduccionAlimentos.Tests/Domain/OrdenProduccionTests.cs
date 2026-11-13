@@ -1,3 +1,4 @@
+using MsProduccionAlimentos.Domain.Errores;
 using MsProduccionAlimentos.Domain.Aggregates;
 using MsProduccionAlimentos.Domain.Enums;
 using MsProduccionAlimentos.Domain.Events;
@@ -40,20 +41,21 @@ public class OrdenProduccionTests
     }
 
     [Fact]
-    public void AgregarItem_CuandoNoEstaPendiente_LanzaInvalidOperationException()
+    public void AgregarItem_CuandoNoEstaPendiente_LanzaDomainException()
     {
         // Arrange
         var orden = OrdenProduccion.Generar(Guid.NewGuid(), "LOTE-001", DateOnly.FromDateTime(DateTime.Today));
         orden.Cancelar("motivo de prueba");
 
         // Act & Assert
-        Assert.Throws<InvalidOperationException>(() => orden.AgregarItem(Guid.NewGuid(), 3));
+        var ex = Assert.Throws<DomainException>(() => orden.AgregarItem(Guid.NewGuid(), 3));
+        Assert.Equal("ORDEN_NO_PENDIENTE", ex.Codigo);
     }
 
     // --- Cancelar ---
 
     [Fact]
-    public void Cancelar_CuandoEstaCompletada_LanzaInvalidOperationException()
+    public void Cancelar_CuandoEstaCompletada_LanzaDomainException()
     {
         // Arrange
         var recetaId = Guid.NewGuid();
@@ -63,7 +65,8 @@ public class OrdenProduccionTests
         orden.Completar();
 
         // Act & Assert
-        Assert.Throws<InvalidOperationException>(() => orden.Cancelar("motivo"));
+        var ex = Assert.Throws<DomainException>(() => orden.Cancelar("motivo"));
+        Assert.Equal("ORDEN_YA_COMPLETADA", ex.Codigo);
     }
 
     [Fact]
@@ -111,7 +114,7 @@ public class OrdenProduccionTests
     }
 
     [Fact]
-    public void Completar_CuandoHayItemsIncompletos_LanzaInvalidOperationException()
+    public void Completar_CuandoHayItemsIncompletos_LanzaDomainException()
     {
         // Arrange
         var orden = OrdenProduccion.Generar(Guid.NewGuid(), "LOTE-001", DateOnly.FromDateTime(DateTime.Today));
@@ -119,6 +122,7 @@ public class OrdenProduccionTests
         // Item agregado pero no preparado
 
         // Act & Assert
-        Assert.Throws<InvalidOperationException>(() => orden.Completar());
+        var ex = Assert.Throws<DomainException>(() => orden.Completar());
+        Assert.Equal("ORDEN_CON_ITEMS_INCOMPLETOS", ex.Codigo);
     }
 }

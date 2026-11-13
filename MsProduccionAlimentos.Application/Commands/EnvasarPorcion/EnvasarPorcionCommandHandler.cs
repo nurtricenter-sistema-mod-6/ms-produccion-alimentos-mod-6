@@ -1,4 +1,5 @@
 using MediatR;
+using MsProduccionAlimentos.Domain.Errores;
 using MsProduccionAlimentos.Application.Interfaces;
 using MsProduccionAlimentos.Domain.ValueObjects;
 
@@ -18,10 +19,10 @@ public class EnvasarPorcionCommandHandler : IRequestHandler<EnvasarPorcionComman
     public async Task<Unit> Handle(EnvasarPorcionCommand request, CancellationToken cancellationToken)
     {
         var paquete = await _repository.ObtenerPorId(PaqueteId.De(request.PaqueteId))
-            ?? throw new InvalidOperationException($"No se encontró el paquete con Id '{request.PaqueteId}'.");
+            ?? throw ErroresProduccion.PaqueteNoEncontrado(request.PaqueteId);
 
         var porcion = paquete.Porciones.FirstOrDefault(p => p.Id.Valor == request.PorcionId)
-            ?? throw new InvalidOperationException($"No se encontró la porción con Id '{request.PorcionId}' en el paquete.");
+            ?? throw ErroresProduccion.PorcionNoEncontrada(request.PorcionId);
 
         porcion.Envasar();
 

@@ -1,3 +1,4 @@
+using MsProduccionAlimentos.Domain.Errores;
 using MsProduccionAlimentos.Domain.ValueObjects;
 
 namespace MsProduccionAlimentos.Domain.Entities;
@@ -22,9 +23,9 @@ public class Porcion
     public static Porcion Crear(Guid recetaId, decimal cantidad)
     {
         if (recetaId == Guid.Empty)
-            throw new ArgumentException("RecetaId no puede ser un Guid vacío.", nameof(recetaId));
+            throw ErroresProduccion.RecetaRequerida();
         if (cantidad <= 0)
-            throw new ArgumentException("La cantidad debe ser mayor a cero.", nameof(cantidad));
+            throw ErroresProduccion.CantidadInvalida();
 
         return new(PorcionId.Crear(), recetaId, cantidad);
     }
@@ -32,7 +33,7 @@ public class Porcion
     public void Envasar()
     {
         if (EstaEnvasada)
-            throw new InvalidOperationException("La porción ya fue envasada.");
+            throw ErroresProduccion.PorcionYaEnvasada();
 
         EstaEnvasada = true;
     }

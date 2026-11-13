@@ -1,3 +1,4 @@
+using MsProduccionAlimentos.Domain.Errores;
 using Moq;
 using MsProduccionAlimentos.Application.Commands.AgregarPorcion;
 using MsProduccionAlimentos.Application.Interfaces;
@@ -59,7 +60,7 @@ public class AgregarPorcionCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_PaqueteNoExiste_LanzaInvalidOperationException()
+    public async Task Handle_PaqueteNoExiste_LanzaDomainException()
     {
         // Arrange
         var repoMock = new Mock<IPaqueteRepository>();
@@ -71,6 +72,7 @@ public class AgregarPorcionCommandHandlerTests
         var handler = new AgregarPorcionCommandHandler(repoMock.Object, uowMock.Object);
 
         // Act & Assert
-        await Assert.ThrowsAsync<InvalidOperationException>(() => handler.Handle(command, CancellationToken.None));
+        var ex = await Assert.ThrowsAsync<DomainException>(() => handler.Handle(command, CancellationToken.None));
+        Assert.Equal("PAQUETE_NO_ENCONTRADO", ex.Codigo);
     }
 }

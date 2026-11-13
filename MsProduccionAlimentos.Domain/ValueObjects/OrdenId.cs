@@ -1,3 +1,5 @@
+using MsProduccionAlimentos.Domain.Errores;
+
 namespace MsProduccionAlimentos.Domain.ValueObjects;
 
 public readonly record struct OrdenId
@@ -11,7 +13,7 @@ public readonly record struct OrdenId
     public static OrdenId De(Guid valor)
     {
         if (valor == Guid.Empty)
-            throw new ArgumentException("OrdenId no puede ser un Guid vacío.", nameof(valor));
+            throw ErroresProduccion.IdentificadorInvalido(nameof(OrdenId));
         return new(valor);
     }
 }

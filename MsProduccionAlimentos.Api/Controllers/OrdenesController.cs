@@ -1,18 +1,20 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using MsProduccionAlimentos.Api.Seguridad;
 using MsProduccionAlimentos.Application.Commands.CancelarOrden;
 using MsProduccionAlimentos.Application.Commands.GenerarOrden;
 using MsProduccionAlimentos.Application.Commands.GenerarOrdenDesdePedidos;
 using MsProduccionAlimentos.Application.Commands.MarcarItemPreparado;
 using MsProduccionAlimentos.Application.Queries.ListarOrdenes;
 using MsProduccionAlimentos.Application.Queries.ObtenerOrdenPorId;
+using MsProduccionAlimentos.Domain.Errores;
 
 namespace MsProduccionAlimentos.Api.Controllers;
 
 [ApiController]
 [Route("api/ordenes")]
-[Authorize]
+[Authorize(Roles = Roles.AdminCocina)]
 public class OrdenesController : ControllerBase
 {
     private readonly IMediator _mediator;
@@ -39,8 +41,9 @@ public class OrdenesController : ControllerBase
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> ObtenerPorId(Guid id)
     {
-        var orden = await _mediator.Send(new ObtenerOrdenPorIdQuery(id));
-        return orden is null ? NotFound() : Ok(orden);
+        var orden = await _mediator.Send(new ObtenerOrdenPorIdQuery(id))
+            ?? throw ErroresProduccion.OrdenNoEncontrada(id);
+        return Ok(orden);
     }
 
     [HttpPost("{id:guid}/items/{itemId:guid}/preparar")]
@@ -51,7 +54,6 @@ public class OrdenesController : ControllerBase
     }
 
     [HttpPost("{id:guid}/cancelar")]
-    [Authorize(Roles = "admin,cocina")]
     public async Task<IActionResult> Cancelar(Guid id, [FromBody] CancelarOrdenRequest request)
     {
         await _mediator.Send(new CancelarOrdenCommand(id, request.Motivo));

@@ -1,3 +1,4 @@
+using MsProduccionAlimentos.Domain.Errores;
 using MsProduccionAlimentos.Domain.ValueObjects;
 
 namespace MsProduccionAlimentos.Domain.Entities;
@@ -22,9 +23,9 @@ public class ItemOrden
     public static ItemOrden Crear(Guid recetaId, int cantidadRequerida)
     {
         if (recetaId == Guid.Empty)
-            throw new ArgumentException("RecetaId no puede ser un Guid vacío.", nameof(recetaId));
+            throw ErroresProduccion.RecetaRequerida();
         if (cantidadRequerida <= 0)
-            throw new ArgumentException("La cantidad requerida debe ser mayor a cero.", nameof(cantidadRequerida));
+            throw ErroresProduccion.CantidadInvalida();
 
         return new(ItemOrdenId.Crear(), recetaId, cantidadRequerida);
     }
@@ -32,10 +33,9 @@ public class ItemOrden
     public void MarcarPreparado(int cantidad)
     {
         if (cantidad <= 0)
-            throw new ArgumentException("La cantidad a marcar debe ser mayor a cero.", nameof(cantidad));
+            throw ErroresProduccion.CantidadInvalida();
         if (CantidadPreparada + cantidad > CantidadRequerida)
-            throw new InvalidOperationException(
-                $"No se puede preparar {cantidad} unidad(es) más: excedería la cantidad requerida ({CantidadRequerida}).");
+            throw ErroresProduccion.CantidadExcedeRequerida(CantidadRequerida);
 
         CantidadPreparada += cantidad;
     }

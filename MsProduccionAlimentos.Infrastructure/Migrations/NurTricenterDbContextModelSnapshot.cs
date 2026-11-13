@@ -17,10 +17,31 @@ namespace MsProduccionAlimentos.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.33")
+                .HasAnnotation("ProductVersion", "8.0.34")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+
+            modelBuilder.Entity("MsProduccionAlimentos.Application.ReadModels.DiaPlanReplica", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly?>("Fecha")
+                        .HasColumnType("date");
+
+                    b.Property<int>("NumeroDia")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("PlanId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PlanId", "Fecha");
+
+                    b.ToTable("DiasPlanReplica", (string)null);
+                });
 
             modelBuilder.Entity("MsProduccionAlimentos.Application.ReadModels.DireccionEntregaDia", b =>
                 {
@@ -100,12 +121,63 @@ namespace MsProduccionAlimentos.Infrastructure.Migrations
                     b.ToTable("PacientesCatering", (string)null);
                 });
 
+            modelBuilder.Entity("MsProduccionAlimentos.Application.ReadModels.PlanReplica", b =>
+                {
+                    b.Property<Guid>("PlanId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PacienteId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("PlanId");
+
+                    b.HasIndex("PacienteId");
+
+                    b.ToTable("PlanesReplica", (string)null);
+                });
+
+            modelBuilder.Entity("MsProduccionAlimentos.Application.ReadModels.RecetaDiaPlanReplica", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Cantidad")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<Guid>("DiaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("RecetaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TipoComida")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Unidad")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DiaId");
+
+                    b.ToTable("RecetasDiaPlanReplica", (string)null);
+                });
+
             modelBuilder.Entity("MsProduccionAlimentos.Domain.Aggregates.OrdenProduccion", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<Guid>("EncargadoCocinaId")
+                    b.Property<Guid?>("EncargadoCocinaId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Estado")
@@ -116,12 +188,34 @@ namespace MsProduccionAlimentos.Infrastructure.Migrations
                     b.Property<DateOnly>("Fecha")
                         .HasColumnType("date");
 
+                    b.Property<DateTimeOffset>("FechaCreacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetimeoffset")
+                        .HasDefaultValueSql("SWITCHOFFSET(SYSDATETIMEOFFSET(), '-04:00')");
+
+                    b.Property<DateTimeOffset>("FechaModificacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetimeoffset")
+                        .HasDefaultValueSql("SWITCHOFFSET(SYSDATETIMEOFFSET(), '-04:00')");
+
                     b.Property<string>("LoteProduccion")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("Origen")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasDefaultValue("MANUAL");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("Fecha")
+                        .IsUnique()
+                        .HasDatabaseName("UX_OrdenesProd_Fecha_Corte")
+                        .HasFilter("[Origen] = 'CORTE'");
 
                     b.ToTable("OrdenesProd", (string)null);
                 });
@@ -138,6 +232,16 @@ namespace MsProduccionAlimentos.Infrastructure.Migrations
 
                     b.Property<DateOnly>("Fecha")
                         .HasColumnType("date");
+
+                    b.Property<DateTimeOffset>("FechaCreacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetimeoffset")
+                        .HasDefaultValueSql("SWITCHOFFSET(SYSDATETIMEOFFSET(), '-04:00')");
+
+                    b.Property<DateTimeOffset>("FechaModificacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetimeoffset")
+                        .HasDefaultValueSql("SWITCHOFFSET(SYSDATETIMEOFFSET(), '-04:00')");
 
                     b.Property<Guid>("OrdenId")
                         .HasColumnType("uniqueidentifier");
@@ -206,6 +310,24 @@ namespace MsProduccionAlimentos.Infrastructure.Migrations
                     b.ToTable("OutboxMessages", (string)null);
                 });
 
+            modelBuilder.Entity("MsProduccionAlimentos.Application.ReadModels.DiaPlanReplica", b =>
+                {
+                    b.HasOne("MsProduccionAlimentos.Application.ReadModels.PlanReplica", null)
+                        .WithMany("Dias")
+                        .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MsProduccionAlimentos.Application.ReadModels.RecetaDiaPlanReplica", b =>
+                {
+                    b.HasOne("MsProduccionAlimentos.Application.ReadModels.DiaPlanReplica", null)
+                        .WithMany("Recetas")
+                        .HasForeignKey("DiaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("MsProduccionAlimentos.Domain.Aggregates.OrdenProduccion", b =>
                 {
                     b.OwnsMany("MsProduccionAlimentos.Domain.Entities.ItemOrden", "Items", b1 =>
@@ -218,6 +340,16 @@ namespace MsProduccionAlimentos.Infrastructure.Migrations
 
                             b1.Property<int>("CantidadRequerida")
                                 .HasColumnType("int");
+
+                            b1.Property<DateTimeOffset>("FechaCreacion")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("datetimeoffset")
+                                .HasDefaultValueSql("SWITCHOFFSET(SYSDATETIMEOFFSET(), '-04:00')");
+
+                            b1.Property<DateTimeOffset>("FechaModificacion")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("datetimeoffset")
+                                .HasDefaultValueSql("SWITCHOFFSET(SYSDATETIMEOFFSET(), '-04:00')");
 
                             b1.Property<Guid>("OrdenProduccionId")
                                 .HasColumnType("uniqueidentifier");
@@ -252,6 +384,16 @@ namespace MsProduccionAlimentos.Infrastructure.Migrations
                             b1.Property<bool>("EstaEnvasada")
                                 .HasColumnType("bit");
 
+                            b1.Property<DateTimeOffset>("FechaCreacion")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("datetimeoffset")
+                                .HasDefaultValueSql("SWITCHOFFSET(SYSDATETIMEOFFSET(), '-04:00')");
+
+                            b1.Property<DateTimeOffset>("FechaModificacion")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("datetimeoffset")
+                                .HasDefaultValueSql("SWITCHOFFSET(SYSDATETIMEOFFSET(), '-04:00')");
+
                             b1.Property<Guid>("PaqueteId")
                                 .HasColumnType("uniqueidentifier");
 
@@ -274,19 +416,16 @@ namespace MsProduccionAlimentos.Infrastructure.Migrations
                                 .HasColumnType("uniqueidentifier");
 
                             b1.Property<string>("DireccionEntrega")
-                                .IsRequired()
                                 .HasMaxLength(300)
                                 .HasColumnType("nvarchar(300)")
                                 .HasColumnName("Etiqueta_DireccionEntrega");
 
                             b1.Property<string>("NombrePaciente")
-                                .IsRequired()
                                 .HasMaxLength(200)
                                 .HasColumnType("nvarchar(200)")
                                 .HasColumnName("Etiqueta_NombrePaciente");
 
                             b1.Property<string>("NumeroId")
-                                .IsRequired()
                                 .HasMaxLength(50)
                                 .HasColumnType("nvarchar(50)")
                                 .HasColumnName("Etiqueta_NumeroId");
@@ -303,6 +442,16 @@ namespace MsProduccionAlimentos.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Porciones");
+                });
+
+            modelBuilder.Entity("MsProduccionAlimentos.Application.ReadModels.DiaPlanReplica", b =>
+                {
+                    b.Navigation("Recetas");
+                });
+
+            modelBuilder.Entity("MsProduccionAlimentos.Application.ReadModels.PlanReplica", b =>
+                {
+                    b.Navigation("Dias");
                 });
 #pragma warning restore 612, 618
         }

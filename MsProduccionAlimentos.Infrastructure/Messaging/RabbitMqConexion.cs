@@ -32,6 +32,7 @@ public sealed class RabbitMqConexion : IDisposable
             AutomaticRecoveryEnabled = false,
             DispatchConsumersAsync = true,
             ClientProvidedName = opciones.Cola,
+            RequestedConnectionTimeout = TimeSpan.FromSeconds(5),
         };
     }
 

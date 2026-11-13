@@ -1,17 +1,19 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using MsProduccionAlimentos.Api.Seguridad;
 using MsProduccionAlimentos.Application.Commands.AgregarPorcion;
 using MsProduccionAlimentos.Application.Commands.ArmarPaquete;
 using MsProduccionAlimentos.Application.Commands.EntregarALogistica;
 using MsProduccionAlimentos.Application.Commands.EnvasarPorcion;
 using MsProduccionAlimentos.Application.Queries.ObtenerPaquetePorId;
+using MsProduccionAlimentos.Domain.Errores;
 
 namespace MsProduccionAlimentos.Api.Controllers;
 
 [ApiController]
 [Route("api/paquetes")]
-[Authorize]
+// Los roles van por acción: GET /{id} también lo usa el repartidor (D8).
 public class PaquetesController : ControllerBase
 {
     private readonly IMediator _mediator;
@@ -22,6 +24,7 @@ public class PaquetesController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Roles = Roles.AdminCocina)]
     public async Task<IActionResult> Armar([FromBody] ArmarPaqueteCommand command)
     {
         var id = await _mediator.Send(command);
@@ -29,13 +32,16 @@ public class PaquetesController : ControllerBase
     }
 
     [HttpGet("{id:guid}")]
+    [Authorize(Roles = Roles.AdminCocinaRepartidor)]
     public async Task<IActionResult> ObtenerPorId(Guid id)
     {
-        var paquete = await _mediator.Send(new ObtenerPaquetePorIdQuery(id));
-        return paquete is null ? NotFound() : Ok(paquete);
+        var paquete = await _mediator.Send(new ObtenerPaquetePorIdQuery(id))
+            ?? throw ErroresProduccion.PaqueteNoEncontrado(id);
+        return Ok(paquete);
     }
 
     [HttpPost("{id:guid}/porciones")]
+    [Authorize(Roles = Roles.AdminCocina)]
     public async Task<IActionResult> AgregarPorcion(Guid id, [FromBody] AgregarPorcionRequest request)
     {
         var porcionId = await _mediator.Send(new AgregarPorcionCommand(id, request.RecetaId, request.Cantidad));
@@ -43,6 +49,7 @@ public class PaquetesController : ControllerBase
     }
 
     [HttpPost("{id:guid}/porciones/{porcionId:guid}/envasar")]
+    [Authorize(Roles = Roles.AdminCocina)]
     public async Task<IActionResult> EnvasarPorcion(Guid id, Guid porcionId)
     {
         await _mediator.Send(new EnvasarPorcionCommand(id, porcionId));
@@ -50,6 +57,7 @@ public class PaquetesController : ControllerBase
     }
 
     [HttpPost("{id:guid}/entregar")]
+    [Authorize(Roles = Roles.AdminCocina)]
     public async Task<IActionResult> EntregarALogistica(Guid id)
     {
         await _mediator.Send(new EntregarALogisticaCommand(id));

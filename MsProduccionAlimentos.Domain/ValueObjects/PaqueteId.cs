@@ -1,3 +1,5 @@
+using MsProduccionAlimentos.Domain.Errores;
+
 namespace MsProduccionAlimentos.Domain.ValueObjects;
 
 public readonly record struct PaqueteId
@@ -11,7 +13,7 @@ public readonly record struct PaqueteId
     public static PaqueteId De(Guid valor)
     {
         if (valor == Guid.Empty)
-            throw new ArgumentException("PaqueteId no puede ser un Guid vacío.", nameof(valor));
+            throw ErroresProduccion.IdentificadorInvalido(nameof(PaqueteId));
         return new(valor);
     }
 }
