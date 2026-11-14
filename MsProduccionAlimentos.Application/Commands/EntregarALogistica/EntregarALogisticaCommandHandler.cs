@@ -76,6 +76,11 @@ public class EntregarALogisticaCommandHandler : IRequestHandler<EntregarALogisti
     private async Task<PaquetesListosParaEntregaIntegrationEvent> ConstruirEventoAsync(Paquete paquete, CancellationToken cancellationToken)
     {
         var replica = await _replica.ObtenerPacienteAsync(paquete.PacienteId, cancellationToken);
+
+        // D6: sin contrato de catering en la réplica no se inventa un Guid.Empty (logística lo
+        // rechaza por I14); la entrega se rechaza con 409 hasta que llegue el contrato.
+        var contratoId = replica?.ContratoCateringId ?? throw ErroresProduccion.ContratoPendiente();
+
         var dia = await _replica.ObtenerDireccionDiaAsync(paquete.PacienteId, paquete.Fecha, cancellationToken);
 
         var direccion = dia is not null
@@ -97,7 +102,7 @@ public class EntregarALogisticaCommandHandler : IRequestHandler<EntregarALogisti
             paquete.PacienteId,
             paquete.Etiqueta.NombrePaciente!,
             direccion,
-            replica?.ContratoCateringId ?? Guid.Empty,
+            contratoId,
             etiqueta);
 
         return new PaquetesListosParaEntregaIntegrationEvent(paquete.Fecha, new[] { paqueteListo });

@@ -46,7 +46,7 @@ Todo error responde `{ "codigo": "...", "mensaje": "..." }` y ninguna entrada re
 | 403 | `ACCESO_DENEGADO` |
 | 404 | `ORDEN_NO_ENCONTRADA`, `ITEM_ORDEN_NO_ENCONTRADO`, `PAQUETE_NO_ENCONTRADO`, `PORCION_NO_ENCONTRADA`, `RECURSO_NO_ENCONTRADO` (ruta inexistente) |
 | 405 | `METODO_NO_PERMITIDO` |
-| 409 | `ORDEN_NO_PENDIENTE`, `ORDEN_CON_ITEMS_INCOMPLETOS`, `ORDEN_YA_COMPLETADA`, `CANTIDAD_EXCEDE_REQUERIDA`, `PAQUETE_NO_EN_PREPARACION`, `PORCIONES_SIN_ENVASAR`, `RECETAS_PENDIENTES`, `PAQUETE_NO_LISTO`, `DIRECCION_PENDIENTE`, `DATOS_PACIENTE_PENDIENTES`, `PORCION_YA_ENVASADA`, `CONFLICTO_DE_DATOS` (índice único, FK o concurrencia) |
+| 409 | `ORDEN_NO_PENDIENTE`, `ORDEN_CON_ITEMS_INCOMPLETOS`, `ORDEN_YA_COMPLETADA`, `CANTIDAD_EXCEDE_REQUERIDA`, `PAQUETE_NO_EN_PREPARACION`, `PORCIONES_SIN_ENVASAR`, `RECETAS_PENDIENTES`, `PAQUETE_NO_LISTO`, `DIRECCION_PENDIENTE`, `DATOS_PACIENTE_PENDIENTES`, `CONTRATO_PENDIENTE`, `PORCION_YA_ENVASADA`, `CONFLICTO_DE_DATOS` (índice único, FK o concurrencia) |
 | 503 | `SERVICIO_NO_DISPONIBLE` (SQL Server o RabbitMQ inalcanzable) |
 | 500 | `ERROR_INTERNO`, con mensaje fijo, solo para un bug real |
 
@@ -103,6 +103,12 @@ transitorio se reintenta una vez y después va a la DLQ (M3). Se aceptan snake_c
   `DATOS_PACIENTE_PENDIENTES` evita que logística reciba un paquete sin nombre ni CI (regla aprobada por el
   usuario, L34). Un `calendario.creado` con `direccion_pendiente: true` deja la réplica sin dirección: el
   texto «Por definir» nunca se toma como dirección real.
+- **D6 — Contrato real en `paquetes.listos`.** El `contratoCateringId` sale de la réplica, que lo llena
+  `servicio.contratado`, `calendario.creado` (`contrato_id` de la saga) y `entregas_del_dia.confirmadas`
+  (`contrato_id` de cada entrega); un `contrato_id` en `null` no borra el que ya está, y `contrato.anulado`
+  sí lo borra. Sin contrato, `POST /api/paquetes/{id}/entregar` responde 409 `CONTRATO_PENDIENTE` y no se
+  publica nada: nunca se envía `Guid.Empty`, que logística rechaza por I14 (P7). Las coordenadas por defecto
+  siguen como excepción documentada de D6 (LOG-INC-4) hasta que catering geolocalice (decisión del usuario, P7).
 - **D4 — Una transacción.** Orden, paquetes, réplica e inbox se guardan juntos en el `SaveChanges` del
   consumidor. Es una excepción justificada a «un agregado por transacción» (D3 de REGLAS-MINIMAS), igual que
   `POST /api/ordenes/desde-pedidos`: el inbox exige que el efecto sea atómico (M5).

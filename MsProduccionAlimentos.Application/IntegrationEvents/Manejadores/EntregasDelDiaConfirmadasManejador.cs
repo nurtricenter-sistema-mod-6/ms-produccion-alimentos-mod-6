@@ -69,6 +69,7 @@ public sealed class EntregasDelDiaConfirmadasManejador : IManejadorEventoIntegra
         foreach (var entrega in entregas)
         {
             var paciente = await _replicaCatering.ObtenerPacienteAsync(entrega.PacienteId, cancellationToken);
+            paciente = GuardarContrato(paciente, entrega);
             var direccion = entrega.DireccionPendiente ? null : entrega.Direccion?.Calle;
             var etiqueta = Etiqueta.CrearConPendientes(paciente?.Nombre, direccion, paciente?.NroIdentificacion);
 
@@ -110,6 +111,23 @@ public sealed class EntregasDelDiaConfirmadasManejador : IManejadorEventoIntegra
             fecha, orden.Id.Valor, paquetes.Count, paquetes.Count(p => p.Porciones.Count == 0));
     }
 
+    // El corte trae el contrato de cada entrega de la saga (null en calendarios creados por REST):
+    // queda en la réplica para que paquetes.listos lleve el contrato real y nunca Guid.Empty (D6).
+    private PacienteCatering? GuardarContrato(PacienteCatering? paciente, EntregaCorte entrega)
+    {
+        if (entrega.ContratoId is not { } contratoId)
+            return paciente;
+
+        if (paciente is null)
+        {
+            paciente = new PacienteCatering { PacienteId = entrega.PacienteId };
+            _replicaCatering.AgregarPaciente(paciente);
+        }
+
+        paciente.ContratoCateringId = contratoId;
+        return paciente;
+    }
+
     // La dirección vigente del día (con coordenadas) queda en la réplica para armar paquetes.listos.
     private async Task GuardarDireccionDelDiaAsync(Guid pacienteId, DateOnly fecha, DireccionCorte d, CancellationToken cancellationToken)
     {
@@ -144,6 +162,7 @@ public sealed class EntregasDelDiaConfirmadasManejador : IManejadorEventoIntegra
         return new EntregaCorte(
             PayloadJson.GuidOpcional(e, "entrega_id", "entregaId"),
             PayloadJson.Guid(e, "paciente_id", "pacienteId"),
+            PayloadJson.GuidOpcional(e, "contrato_id", "contratoId"),
             PayloadJson.GuidOpcional(e, "plan_nutricional_id", "planNutricionalId"),
             PayloadJson.Entero(e, "numero_dia", "numeroDia"),
             direccion,
@@ -151,7 +170,7 @@ public sealed class EntregasDelDiaConfirmadasManejador : IManejadorEventoIntegra
     }
 
     private sealed record EntregaCorte(
-        Guid? EntregaId, Guid PacienteId, Guid? PlanNutricionalId, int NumeroDia, DireccionCorte? Direccion, bool DireccionPendiente);
+        Guid? EntregaId, Guid PacienteId, Guid? ContratoId, Guid? PlanNutricionalId, int NumeroDia, DireccionCorte? Direccion, bool DireccionPendiente);
 
     private sealed record DireccionCorte(string Calle, string? Referencia, string? Zona, decimal? Latitud, decimal? Longitud);
 }

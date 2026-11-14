@@ -66,6 +66,43 @@ public class EventosConsumidosContractTests
     }
 
     [Fact]
+    public async Task CalendarioCreado_ConContratoId_GuardaElContratoEnLaReplica()
+    {
+        // Arrange
+        var payload = $$"""
+            { "calendario_id": "{{Guid.NewGuid()}}", "paciente_id": "{{PacienteId}}", "contrato_id": "{{ContratoId}}",
+              "plan_nutricional_id": null, "fecha_inicio": "2026-11-14", "fecha_fin": "2026-11-28", "total_dias": 15,
+              "direccion_entrega": { "direccion": "Av. Busch 100", "referencia": null, "zona": "Norte", "latitud": null, "longitud": null } }
+            """;
+        var manejador = new CalendarioCreadoManejador(_catering, NullLogger<CalendarioCreadoManejador>.Instance);
+
+        // Act
+        await manejador.ManejarAsync(payload, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(ContratoId, _catering.Pacientes[PacienteId].ContratoCateringId);
+    }
+
+    [Fact]
+    public async Task CalendarioCreado_SinContratoId_ConservaElContratoDeLaReplica()
+    {
+        // Arrange
+        _catering.Pacientes[PacienteId] = new PacienteCatering { PacienteId = PacienteId, ContratoCateringId = ContratoId };
+        var payload = $$"""
+            { "calendario_id": "{{Guid.NewGuid()}}", "paciente_id": "{{PacienteId}}", "contrato_id": null,
+              "plan_nutricional_id": null, "fecha_inicio": "2026-11-14", "fecha_fin": "2026-11-28", "total_dias": 15,
+              "direccion_entrega": { "direccion": "Av. Busch 100", "referencia": null, "zona": "Norte", "latitud": null, "longitud": null } }
+            """;
+        var manejador = new CalendarioCreadoManejador(_catering, NullLogger<CalendarioCreadoManejador>.Instance);
+
+        // Act
+        await manejador.ManejarAsync(payload, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(ContratoId, _catering.Pacientes[PacienteId].ContratoCateringId);
+    }
+
+    [Fact]
     public async Task ServicioContratado_PayloadDeContratos_GuardaContratoNombreYCi()
     {
         // Arrange
@@ -150,6 +187,25 @@ public class EventosConsumidosContractTests
         Assert.Equal(OrigenOrden.Corte, orden.Origen);
         Assert.Equal(new DateOnly(2026, 11, 14), orden.Fecha);
         Assert.Single(_repos.Paquetes);
+    }
+
+    [Fact]
+    public async Task EntregasDelDiaConfirmadas_ConContratoId_GuardaElContratoEnLaReplica()
+    {
+        // Arrange
+        var payload = $$"""
+            { "fecha_entrega": "2026-11-14", "entregas": [
+              { "entrega_id": "{{Guid.NewGuid()}}", "calendario_id": "{{Guid.NewGuid()}}", "contrato_id": "{{ContratoId}}",
+                "paciente_id": "{{PacienteId}}", "plan_nutricional_id": null, "numero_dia": 1,
+                "direccion_entrega": null, "direccion_pendiente": true } ] }
+            """;
+        var manejador = new EntregasDelDiaConfirmadasManejador(_repos, _repos, _catering, _planes, NullLogger<EntregasDelDiaConfirmadasManejador>.Instance);
+
+        // Act
+        await manejador.ManejarAsync(payload, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(ContratoId, _catering.Pacientes[PacienteId].ContratoCateringId);
     }
 
     [Fact]

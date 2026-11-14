@@ -116,7 +116,7 @@ public class CorteHandlersTests
         var paquete = PaqueteListo(Etiqueta.CrearConPendientes(null, "Av. Busch 100", null));
         _paquetes.Setup(r => r.ObtenerPorId(It.IsAny<PaqueteId>())).ReturnsAsync(paquete);
         _catering.Setup(c => c.ObtenerPacienteAsync(paquete.PacienteId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new PacienteCatering { PacienteId = paquete.PacienteId, Nombre = "Ana García", NroIdentificacion = "87654321" });
+            .ReturnsAsync(new PacienteCatering { PacienteId = paquete.PacienteId, ContratoCateringId = Guid.NewGuid(), Nombre = "Ana García", NroIdentificacion = "87654321" });
         var handler = new EntregarALogisticaCommandHandler(_paquetes.Object, new Mock<IUnitOfWork>().Object, new Mock<IIntegrationEventOutbox>().Object, _catering.Object);
 
         // Act

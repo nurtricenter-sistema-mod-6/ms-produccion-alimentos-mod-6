@@ -54,6 +54,8 @@ public static class ErroresProduccion
         Conflicto("DIRECCION_PENDIENTE", "La dirección de entrega del paquete está pendiente: no se puede entregar a logística.");
     public static DomainException DatosPacientePendientes() =>
         Conflicto("DATOS_PACIENTE_PENDIENTES", "El nombre o el número de identificación del paciente están pendientes: no se puede entregar a logística.");
+    public static DomainException ContratoPendiente() =>
+        Conflicto("CONTRATO_PENDIENTE", "El paciente no tiene un contrato de catering vigente en la réplica: no se puede entregar a logística.");
     public static DomainException PorcionYaEnvasada() =>
         Conflicto("PORCION_YA_ENVASADA", "La porción ya fue envasada.");
 
