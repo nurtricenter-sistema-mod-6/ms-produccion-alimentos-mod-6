@@ -80,11 +80,9 @@ builder.Services
             OnChallenge = async context =>
             {
                 context.HandleResponse();
-                await RespuestasDeError.EscribirAsync(context.Response, StatusCodes.Status401Unauthorized,
-                    "NO_AUTENTICADO", "Se requiere un token válido emitido por el API Gateway.");
+                await RespuestasDeError.EscribirAsync(context.Response, ErroresGenericos.NoAutenticado);
             },
-            OnForbidden = context => RespuestasDeError.EscribirAsync(context.Response, StatusCodes.Status403Forbidden,
-                "ACCESO_DENEGADO", "El rol del usuario no permite esta operación."),
+            OnForbidden = context => RespuestasDeError.EscribirAsync(context.Response, ErroresGenericos.AccesoDenegado),
         };
     });
 
@@ -140,19 +138,12 @@ using (var scope = app.Services.CreateScope())
 // Primero del pipeline: traduce cualquier fallo de abajo a {codigo, mensaje} (S19).
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
-// S19: los errores del framework sin cuerpo (ruta inexistente, método no permitido) también
-// responden {codigo, mensaje}.
+// S19: los errores del framework sin cuerpo (ruta inexistente, método no permitido,
+// tipo de contenido no soportado) también responden {codigo, mensaje} del catálogo (D2.1).
 app.UseStatusCodePages(async context =>
 {
     var response = context.HttpContext.Response;
-    var (codigo, mensaje) = response.StatusCode switch
-    {
-        StatusCodes.Status404NotFound => ("RECURSO_NO_ENCONTRADO", "El recurso solicitado no existe."),
-        StatusCodes.Status405MethodNotAllowed => ("METODO_NO_PERMITIDO", "El método HTTP no está permitido en este recurso."),
-        StatusCodes.Status415UnsupportedMediaType => ("SOLICITUD_INVALIDA", "El tipo de contenido de la solicitud no es válido."),
-        _ => ("SOLICITUD_INVALIDA", "La solicitud no es válida."),
-    };
-    await RespuestasDeError.EscribirAsync(response, response.StatusCode, codigo, mensaje);
+    await RespuestasDeError.EscribirAsync(response, ErroresGenericos.PorStatus(response.StatusCode));
 });
 
 app.UseSwagger();

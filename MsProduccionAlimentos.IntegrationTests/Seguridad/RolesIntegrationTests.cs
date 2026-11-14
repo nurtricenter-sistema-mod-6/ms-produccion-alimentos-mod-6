@@ -47,8 +47,10 @@ public class RolesIntegrationTests : IAsyncLifetime
         // Act
         var response = await Cliente("paciente").GetAsync("/api/ordenes");
 
-        // Assert
+        // Assert: código y mensaje del catálogo común (S27, D2.1).
         await ErroresHttpIntegrationTests.AfirmarErrorAsync(response, HttpStatusCode.Forbidden, "ACCESO_DENEGADO");
+        using var json = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("No tiene permiso para realizar esta operación.", json.RootElement.GetProperty("mensaje").GetString());
     }
 
     [Fact]

@@ -29,33 +29,33 @@ public class ErroresHttpIntegrationTests : IAsyncLifetime
     public Task DisposeAsync() => Task.CompletedTask;
 
     [Fact]
-    public async Task ObtenerOrden_Inexistente_Retorna404ConCodigo()
+    public async Task ObtenerOrden_Inexistente_Retorna400ConCodigo()
     {
         // Act
         var response = await _client.GetAsync($"/api/ordenes/{Guid.NewGuid()}");
 
         // Assert
-        await AfirmarErrorAsync(response, HttpStatusCode.NotFound, "ORDEN_NO_ENCONTRADA");
+        await AfirmarErrorAsync(response, HttpStatusCode.BadRequest, "ORDEN_NO_ENCONTRADA");
     }
 
     [Fact]
-    public async Task ObtenerPaquete_Inexistente_Retorna404ConCodigo()
+    public async Task ObtenerPaquete_Inexistente_Retorna400ConCodigo()
     {
         // Act
         var response = await _client.GetAsync($"/api/paquetes/{Guid.NewGuid()}");
 
         // Assert
-        await AfirmarErrorAsync(response, HttpStatusCode.NotFound, "PAQUETE_NO_ENCONTRADO");
+        await AfirmarErrorAsync(response, HttpStatusCode.BadRequest, "PAQUETE_NO_ENCONTRADO");
     }
 
     [Fact]
-    public async Task CancelarOrden_Inexistente_Retorna404ConCodigo()
+    public async Task CancelarOrden_Inexistente_Retorna400ConCodigo()
     {
         // Act
         var response = await _client.PostAsJsonAsync($"/api/ordenes/{Guid.NewGuid()}/cancelar", new { motivo = "sin insumos" });
 
         // Assert
-        await AfirmarErrorAsync(response, HttpStatusCode.NotFound, "ORDEN_NO_ENCONTRADA");
+        await AfirmarErrorAsync(response, HttpStatusCode.BadRequest, "ORDEN_NO_ENCONTRADA");
     }
 
     // T30, S27 (D2.1): un id mal formado en la ruta es 400 ID_INVALIDO con el nombre del parámetro;
@@ -205,7 +205,7 @@ public class ErroresHttpIntegrationTests : IAsyncLifetime
         var response = await _client.PostAsync("/api/ordenes", contenido);
 
         // Assert
-        await AfirmarErrorAsync(response, HttpStatusCode.UnsupportedMediaType, "SOLICITUD_INVALIDA");
+        await AfirmarErrorAsync(response, HttpStatusCode.UnsupportedMediaType, "TIPO_DE_CONTENIDO_NO_SOPORTADO");
     }
 
     [Fact]
