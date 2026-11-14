@@ -10,7 +10,7 @@ public class OrdenIdTests
     {
         // Arrange & Act & Assert
         var ex = Assert.Throws<DomainException>(() => OrdenId.De(Guid.Empty));
-        Assert.Equal("IDENTIFICADOR_INVALIDO", ex.Codigo);
+        Assert.Equal("ID_INVALIDO", ex.Codigo);
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public class PaqueteIdTests
     {
         // Arrange & Act & Assert
         var ex = Assert.Throws<DomainException>(() => PaqueteId.De(Guid.Empty));
-        Assert.Equal("IDENTIFICADOR_INVALIDO", ex.Codigo);
+        Assert.Equal("ID_INVALIDO", ex.Codigo);
     }
 
     [Fact]
@@ -114,7 +114,7 @@ public class ItemOrdenIdTests
     {
         // Arrange & Act & Assert
         var ex = Assert.Throws<DomainException>(() => ItemOrdenId.De(Guid.Empty));
-        Assert.Equal("IDENTIFICADOR_INVALIDO", ex.Codigo);
+        Assert.Equal("ID_INVALIDO", ex.Codigo);
     }
 
     [Fact]
@@ -161,7 +161,7 @@ public class PorcionIdTests
     {
         // Arrange & Act & Assert
         var ex = Assert.Throws<DomainException>(() => PorcionId.De(Guid.Empty));
-        Assert.Equal("IDENTIFICADOR_INVALIDO", ex.Codigo);
+        Assert.Equal("ID_INVALIDO", ex.Codigo);
     }
 
     [Fact]

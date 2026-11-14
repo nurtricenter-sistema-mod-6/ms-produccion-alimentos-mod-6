@@ -102,6 +102,6 @@ public class ArmarPaqueteCommandHandlerTests
 
         // Act & Assert
         var ex = await Assert.ThrowsAsync<DomainException>(() => handler.Handle(command, CancellationToken.None));
-        Assert.Equal("PACIENTE_REQUERIDO", ex.Codigo);
+        Assert.Equal("ID_INVALIDO", ex.Codigo);
     }
 }

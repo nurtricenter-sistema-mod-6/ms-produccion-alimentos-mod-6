@@ -32,7 +32,7 @@ public class Paquete
     public static Paquete Armar(Guid pacienteId, OrdenId ordenId, Etiqueta etiqueta, DateOnly fecha)
     {
         if (pacienteId == Guid.Empty)
-            throw ErroresProduccion.PacienteRequerido();
+            throw ErroresProduccion.IdInvalido("pacienteId");
 
         return new(PaqueteId.Crear(), pacienteId, ordenId, etiqueta, fecha, EstadoPaquete.EnPreparacion);
     }
@@ -44,7 +44,7 @@ public class Paquete
     public static Paquete ArmarPendienteRecetas(Guid pacienteId, OrdenId ordenId, Etiqueta etiqueta, DateOnly fecha)
     {
         if (pacienteId == Guid.Empty)
-            throw ErroresProduccion.PacienteRequerido();
+            throw ErroresProduccion.IdInvalido("pacienteId");
 
         return new(PaqueteId.Crear(), pacienteId, ordenId, etiqueta, fecha, EstadoPaquete.PendienteRecetas);
     }

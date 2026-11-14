@@ -13,7 +13,7 @@ public readonly record struct PaqueteId
     public static PaqueteId De(Guid valor)
     {
         if (valor == Guid.Empty)
-            throw ErroresProduccion.IdentificadorInvalido(nameof(PaqueteId));
+            throw ErroresProduccion.IdInvalido("paqueteId");
         return new(valor);
     }
 }

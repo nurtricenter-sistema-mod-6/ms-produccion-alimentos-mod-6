@@ -8,20 +8,15 @@ public static class ErroresProduccion
     private static DomainException NoEncontrado(string codigo, string mensaje) => new(codigo, mensaje, TipoError.NoEncontrado);
 
     // --- Validación (400) ---
-    public static DomainException IdentificadorInvalido(string nombre) =>
-        Validacion("IDENTIFICADOR_INVALIDO", $"El identificador '{nombre}' no puede ser un Guid vacío.");
-    public static DomainException EncargadoCocinaRequerido() =>
-        Validacion("ENCARGADO_COCINA_REQUERIDO", "El encargado de cocina es obligatorio.");
+    // S27 (REGLAS-MINIMAS D2.1): un id vacío usa el código y el mensaje comunes, con el campo en camelCase.
+    public static DomainException IdInvalido(string campo) =>
+        Validacion("ID_INVALIDO", $"El identificador '{campo}' no tiene un formato válido.");
     public static DomainException LoteProduccionRequerido() =>
         Validacion("LOTE_PRODUCCION_REQUERIDO", "El lote de producción no puede estar vacío.");
     public static DomainException MotivoCancelacionRequerido() =>
         Validacion("MOTIVO_CANCELACION_REQUERIDO", "Se debe indicar un motivo para cancelar la orden.");
-    public static DomainException RecetaRequerida() =>
-        Validacion("RECETA_REQUERIDA", "La receta es obligatoria.");
     public static DomainException CantidadInvalida() =>
         Validacion("CANTIDAD_INVALIDA", "La cantidad debe ser mayor a cero.");
-    public static DomainException PacienteRequerido() =>
-        Validacion("PACIENTE_REQUERIDO", "El paciente es obligatorio.");
     public static DomainException NombrePacienteRequerido() =>
         Validacion("NOMBRE_PACIENTE_REQUERIDO", "El nombre del paciente no puede estar vacío.");
     public static DomainException DireccionEntregaRequerida() =>
@@ -31,13 +26,13 @@ public static class ErroresProduccion
     public static DomainException PedidosRequeridos() =>
         Validacion("PEDIDOS_REQUERIDOS", "Debe incluir al menos un pedido para generar la orden.");
     public static DomainException ElementoNulo(string lista) =>
-        Validacion("SOLICITUD_INVALIDA", $"La lista '{lista}' contiene un elemento vacío.");
+        Validacion("ELEMENTO_REQUERIDO", $"La lista '{lista}' contiene un elemento vacío.");
 
     // --- Conflicto de estado (409) ---
     public static DomainException OrdenNoPendiente(string estado) =>
-        Conflicto("ORDEN_NO_PENDIENTE", $"No se pueden agregar items a una orden en estado '{estado}'.");
+        Conflicto("ORDEN_NO_PENDIENTE", $"No se pueden agregar ítems a una orden en estado '{estado}'.");
     public static DomainException OrdenConItemsIncompletos() =>
-        Conflicto("ORDEN_CON_ITEMS_INCOMPLETOS", "No se puede completar la orden: hay items que aún no están listos.");
+        Conflicto("ORDEN_CON_ITEMS_INCOMPLETOS", "No se puede completar la orden: hay ítems que aún no están listos.");
     public static DomainException OrdenYaCompletada() =>
         Conflicto("ORDEN_YA_COMPLETADA", "No se puede cancelar una orden ya completada.");
     public static DomainException CantidadExcedeRequerida(int requerida) =>
@@ -63,7 +58,7 @@ public static class ErroresProduccion
     public static DomainException OrdenNoEncontrada(Guid id) =>
         NoEncontrado("ORDEN_NO_ENCONTRADA", $"No se encontró la orden con Id '{id}'.");
     public static DomainException ItemOrdenNoEncontrado(Guid id) =>
-        NoEncontrado("ITEM_ORDEN_NO_ENCONTRADO", $"No se encontró el item con Id '{id}' en la orden.");
+        NoEncontrado("ITEM_ORDEN_NO_ENCONTRADO", $"No se encontró el ítem con Id '{id}' en la orden.");
     public static DomainException PaqueteNoEncontrado(Guid id) =>
         NoEncontrado("PAQUETE_NO_ENCONTRADO", $"No se encontró el paquete con Id '{id}'.");
     public static DomainException PorcionNoEncontrada(Guid id) =>

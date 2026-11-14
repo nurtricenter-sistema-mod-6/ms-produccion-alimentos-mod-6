@@ -13,7 +13,7 @@ public readonly record struct ItemOrdenId
     public static ItemOrdenId De(Guid valor)
     {
         if (valor == Guid.Empty)
-            throw ErroresProduccion.IdentificadorInvalido(nameof(ItemOrdenId));
+            throw ErroresProduccion.IdInvalido("itemId");
         return new(valor);
     }
 }

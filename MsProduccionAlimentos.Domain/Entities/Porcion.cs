@@ -23,7 +23,7 @@ public class Porcion
     public static Porcion Crear(Guid recetaId, decimal cantidad)
     {
         if (recetaId == Guid.Empty)
-            throw ErroresProduccion.RecetaRequerida();
+            throw ErroresProduccion.IdInvalido("recetaId");
         if (cantidad <= 0)
             throw ErroresProduccion.CantidadInvalida();
 

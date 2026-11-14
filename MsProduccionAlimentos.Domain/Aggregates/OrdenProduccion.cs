@@ -36,7 +36,7 @@ public class OrdenProduccion
     public static OrdenProduccion Generar(Guid encargadoCocinaId, string loteProduccion, DateOnly fecha)
     {
         if (encargadoCocinaId == Guid.Empty)
-            throw ErroresProduccion.EncargadoCocinaRequerido();
+            throw ErroresProduccion.IdInvalido("encargadoCocinaId");
         if (string.IsNullOrWhiteSpace(loteProduccion))
             throw ErroresProduccion.LoteProduccionRequerido();
 

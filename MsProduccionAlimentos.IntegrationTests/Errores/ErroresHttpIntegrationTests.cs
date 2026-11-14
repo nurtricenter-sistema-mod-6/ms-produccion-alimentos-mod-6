@@ -116,7 +116,7 @@ public class ErroresHttpIntegrationTests : IAsyncLifetime
         var response = await _client.PostAsJsonAsync("/api/ordenes", request);
 
         // Assert
-        await AfirmarErrorAsync(response, HttpStatusCode.BadRequest, "ENCARGADO_COCINA_REQUERIDO");
+        await AfirmarErrorAsync(response, HttpStatusCode.BadRequest, "ID_INVALIDO");
     }
 
     [Fact]
@@ -220,7 +220,7 @@ public class ErroresHttpIntegrationTests : IAsyncLifetime
         var response = await _client.PostAsync("/api/ordenes", contenido);
 
         // Assert
-        await AfirmarErrorAsync(response, HttpStatusCode.BadRequest, "SOLICITUD_INVALIDA");
+        await AfirmarErrorAsync(response, HttpStatusCode.BadRequest, "ELEMENTO_REQUERIDO");
     }
 
     [Fact]
@@ -235,7 +235,7 @@ public class ErroresHttpIntegrationTests : IAsyncLifetime
         var response = await _client.PostAsync("/api/ordenes/desde-pedidos", contenido);
 
         // Assert
-        await AfirmarErrorAsync(response, HttpStatusCode.BadRequest, "SOLICITUD_INVALIDA");
+        await AfirmarErrorAsync(response, HttpStatusCode.BadRequest, "ELEMENTO_REQUERIDO");
     }
 
     [Fact]
@@ -251,14 +251,14 @@ public class ErroresHttpIntegrationTests : IAsyncLifetime
         var response = await _client.PostAsync("/api/ordenes/desde-pedidos", contenido);
 
         // Assert
-        await AfirmarErrorAsync(response, HttpStatusCode.BadRequest, "SOLICITUD_INVALIDA");
+        await AfirmarErrorAsync(response, HttpStatusCode.BadRequest, "ELEMENTO_REQUERIDO");
     }
 
     [Theory]
     [InlineData(-1)]
     [InlineData(0)]
     [InlineData(201)]
-    public async Task EventosRecibidos_ConCantidadFueraDeRango_Retorna400CantidadInvalida(int cantidad)
+    public async Task EventosRecibidos_ConCantidadFueraDeRango_Retorna400CantidadDeEventosInvalida(int cantidad)
     {
         // Arrange
         using var admin = _factory.CreateClient();
@@ -268,7 +268,7 @@ public class ErroresHttpIntegrationTests : IAsyncLifetime
         var response = await admin.GetAsync($"/api/integracion/eventos-recibidos?cantidad={cantidad}");
 
         // Assert
-        await AfirmarErrorAsync(response, HttpStatusCode.BadRequest, "CANTIDAD_INVALIDA");
+        await AfirmarErrorAsync(response, HttpStatusCode.BadRequest, "CANTIDAD_DE_EVENTOS_INVALIDA");
     }
 
     [Fact]

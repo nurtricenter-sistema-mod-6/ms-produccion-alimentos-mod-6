@@ -13,7 +13,7 @@ public readonly record struct PorcionId
     public static PorcionId De(Guid valor)
     {
         if (valor == Guid.Empty)
-            throw ErroresProduccion.IdentificadorInvalido(nameof(PorcionId));
+            throw ErroresProduccion.IdInvalido("porcionId");
         return new(valor);
     }
 }

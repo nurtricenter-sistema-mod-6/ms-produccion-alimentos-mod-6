@@ -23,7 +23,7 @@ public class ItemOrden
     public static ItemOrden Crear(Guid recetaId, int cantidadRequerida)
     {
         if (recetaId == Guid.Empty)
-            throw ErroresProduccion.RecetaRequerida();
+            throw ErroresProduccion.IdInvalido("recetaId");
         if (cantidadRequerida <= 0)
             throw ErroresProduccion.CantidadInvalida();
 
