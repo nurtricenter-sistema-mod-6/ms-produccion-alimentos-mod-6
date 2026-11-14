@@ -88,6 +88,9 @@ internal static class PayloadJson
             _ => throw new FormatException($"El campo '{nombres[0]}' no es un booleano."),
         };
 
+    // T30: signo, espacios y punto decimal, sin separador de miles ("1,50" no es 150).
+    private const NumberStyles EstiloDecimal = NumberStyles.Number & ~NumberStyles.AllowThousands;
+
     /// <summary>Número JSON o texto con cultura invariante ("1.50", como lo publica ms-plan-nutricional).</summary>
     public static decimal? Decimal(JsonElement e, params string[] nombres)
     {
@@ -97,7 +100,7 @@ internal static class PayloadJson
         if (valor.Value.ValueKind == JsonValueKind.Number && valor.Value.TryGetDecimal(out var numero))
             return numero;
         if (valor.Value.ValueKind == JsonValueKind.String
-            && decimal.TryParse(valor.Value.GetString(), NumberStyles.Number, CultureInfo.InvariantCulture, out var texto))
+            && decimal.TryParse(valor.Value.GetString(), EstiloDecimal, CultureInfo.InvariantCulture, out var texto))
             return texto;
         throw new FormatException($"El campo '{nombres[0]}' no es un número.");
     }

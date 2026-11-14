@@ -166,6 +166,31 @@ public class EventosConsumidosContractTests
         Assert.Equal("DESAYUNO", receta.TipoComida);
     }
 
+    // T30: la cantidad en texto usa solo el punto decimal (cultura invariante). Un separador de
+    // miles no se acepta: "1,50" se leía como 150. Es una violación de contrato (M3 ⇒ DLQ).
+    [Theory]
+    [InlineData("1,50")]
+    [InlineData("1,500.00")]
+    public async Task PlanNutricionalActualizado_CantidadConSeparadorDeMiles_IncumpleElContrato(string cantidad)
+    {
+        // Arrange
+        var payload = $$"""
+            { "plan_id": "{{PlanId}}", "paciente_id": "{{PacienteId}}", "fecha_inicio": "2026-11-14", "fecha_fin": "2026-11-28",
+              "estado": "ACTIVO",
+              "dias": [ { "numero_dia": 1, "fecha": "2026-11-14", "tiempos_comida": [
+                { "tipo": "DESAYUNO", "recetas": [
+                  { "receta_id": "{{RecetaId}}", "nombre": "Avena", "cantidad": "{{cantidad}}", "unidad": "taza" } ] } ] } ] }
+            """;
+        var manejador = new PlanNutricionalActualizadoManejador(_planes, NullLogger<PlanNutricionalActualizadoManejador>.Instance);
+
+        // Act
+        var ex = await Record.ExceptionAsync(() => manejador.ManejarAsync(payload, CancellationToken.None));
+
+        // Assert
+        Assert.IsType<FormatException>(ex);
+        Assert.Empty(_planes.Planes);
+    }
+
     [Fact]
     public async Task EntregasDelDiaConfirmadas_PayloadDeCatering_GeneraOrdenDeCorte()
     {
