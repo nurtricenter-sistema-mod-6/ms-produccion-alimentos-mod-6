@@ -69,7 +69,8 @@ public class PacientesApiClientContractTests
         });
     }
 
-    // Interaccion 2 — paciente inexistente → 404, cliente retorna null
+    // Interaccion 2 — paciente inexistente → 400 PACIENTE_NO_ENCONTRADO (S27: el 404 es solo
+    // para un path que no existe), cliente retorna null
     [Fact]
     public async Task ObtenerPaciente_PacienteInexistente_RetornaNull()
     {
@@ -80,7 +81,13 @@ public class PacientesApiClientContractTests
             .Given("el paciente 99999999-9999-9999-9999-999999999999 no existe")
             .WithRequest(HttpMethod.Get, $"/api/pacientes/{pacienteId}")
             .WillRespond()
-            .WithStatus(HttpStatusCode.NotFound);
+            .WithStatus(HttpStatusCode.BadRequest)
+            .WithHeader("Content-Type", Match.Type("application/json"))
+            .WithJsonBody(new
+            {
+                codigo = "PACIENTE_NO_ENCONTRADO",
+                mensaje = Match.Type($"No existe el paciente '{pacienteId}'."),
+            });
 
         await _pact.VerifyAsync(async ctx =>
         {

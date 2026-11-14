@@ -130,7 +130,36 @@
         "path": "/api/pacientes/99999999-9999-9999-9999-999999999999"
       },
       "response": {
-        "status": 404
+        "body": {
+          "codigo": "PACIENTE_NO_ENCONTRADO",
+          "mensaje": "No existe el paciente '99999999-9999-9999-9999-999999999999'."
+        },
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "matchingRules": {
+          "body": {
+            "$.mensaje": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          },
+          "header": {
+            "Content-Type": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        },
+        "status": 400
       }
     }
   ],
