@@ -30,16 +30,21 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.Configure<ApiBehaviorOptions>(options =>
 {
     options.SuppressMapClientErrors = true;
+    // T30, S27 (D2.1): un Guid mal formado en la ruta o la query es ID_INVALIDO con el nombre del parámetro.
     options.InvalidModelStateResponseFactory = context =>
     {
-        var campo = context.ModelState
-            .Where(e => e.Value?.Errors.Count > 0)
-            .Select(e => e.Key)
-            .FirstOrDefault();
-        var mensaje = string.IsNullOrEmpty(campo)
-            ? "La solicitud no es válida."
-            : $"El campo '{campo}' no tiene un valor válido.";
-        return new BadRequestObjectResult(new { codigo = "SOLICITUD_INVALIDA", mensaje });
+        var claves = context.ModelState.Where(e => e.Value?.Errors.Count > 0).Select(e => e.Key).ToList();
+        var idMalFormado = claves.FirstOrDefault(clave => context.ActionDescriptor.Parameters
+            .Any(p => p.Name == clave && (p.ParameterType == typeof(Guid) || p.ParameterType == typeof(Guid?))));
+        if (idMalFormado is not null)
+            return RespuestasDeError.ComoResultado(ErroresGenericos.IdInvalido(idMalFormado));
+
+        // El lector JSON informa el campo como "$.campo"; se prefiere a la clave del parámetro.
+        var campo = claves.FirstOrDefault(c => c.StartsWith("$.", StringComparison.Ordinal))?[2..]
+            ?? claves.FirstOrDefault(c => c != "$" && !c.StartsWith('$'));
+        return RespuestasDeError.ComoResultado(string.IsNullOrEmpty(campo)
+            ? ErroresGenericos.SolicitudInvalida
+            : ErroresGenericos.CampoInvalido(campo));
     };
 });
 

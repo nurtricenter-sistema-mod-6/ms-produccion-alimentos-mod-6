@@ -58,11 +58,36 @@ public class ErroresHttpIntegrationTests : IAsyncLifetime
         await AfirmarErrorAsync(response, HttpStatusCode.NotFound, "ORDEN_NO_ENCONTRADA");
     }
 
+    // T30, S27 (D2.1): un id mal formado en la ruta es 400 ID_INVALIDO con el nombre del parámetro;
+    // el 404 queda solo para un path que no existe.
+    [Theory]
+    [InlineData("GET", "/api/ordenes/no-es-un-guid", "id")]
+    [InlineData("POST", "/api/ordenes/no-es-un-guid/cancelar", "id")]
+    [InlineData("POST", "/api/ordenes/00000000-0000-0000-0000-000000000001/items/no-es-un-guid/preparar", "itemId")]
+    [InlineData("GET", "/api/paquetes/no-es-un-guid", "id")]
+    [InlineData("POST", "/api/paquetes/no-es-un-guid/entregar", "id")]
+    [InlineData("POST", "/api/paquetes/00000000-0000-0000-0000-000000000001/porciones/no-es-un-guid/envasar", "porcionId")]
+    public async Task Ruta_ConIdMalFormado_Retorna400IdInvalido(string metodo, string ruta, string campo)
+    {
+        // Arrange
+        using var request = new HttpRequestMessage(new HttpMethod(metodo), ruta);
+        if (metodo == "POST")
+            request.Content = JsonContent.Create(new { motivo = "sin insumos", cantidad = 1 });
+
+        // Act
+        var response = await _client.SendAsync(request);
+
+        // Assert
+        await AfirmarErrorAsync(response, HttpStatusCode.BadRequest, "ID_INVALIDO");
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Contains($"'{campo}'", json.RootElement.GetProperty("mensaje").GetString());
+    }
+
     [Fact]
-    public async Task ObtenerOrden_IdNoEsGuid_Retorna404ConCodigo()
+    public async Task PathInexistente_Retorna404RecursoNoEncontrado()
     {
         // Act
-        var response = await _client.GetAsync("/api/ordenes/no-es-un-guid");
+        var response = await _client.GetAsync("/api/ordenes/no-es-un-guid/no-existe");
 
         // Assert
         await AfirmarErrorAsync(response, HttpStatusCode.NotFound, "RECURSO_NO_ENCONTRADO");

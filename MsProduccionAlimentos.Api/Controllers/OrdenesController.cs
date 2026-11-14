@@ -38,7 +38,7 @@ public class OrdenesController : ControllerBase
         return CreatedAtAction(nameof(ObtenerPorId), new { id }, new { id });
     }
 
-    [HttpGet("{id:guid}")]
+    [HttpGet("{id}")]
     public async Task<IActionResult> ObtenerPorId(Guid id)
     {
         var orden = await _mediator.Send(new ObtenerOrdenPorIdQuery(id))
@@ -46,14 +46,14 @@ public class OrdenesController : ControllerBase
         return Ok(orden);
     }
 
-    [HttpPost("{id:guid}/items/{itemId:guid}/preparar")]
+    [HttpPost("{id}/items/{itemId}/preparar")]
     public async Task<IActionResult> MarcarItemPreparado(Guid id, Guid itemId, [FromBody] MarcarItemPreparadoRequest request)
     {
         await _mediator.Send(new MarcarItemPreparadoCommand(id, itemId, request.Cantidad));
         return NoContent();
     }
 
-    [HttpPost("{id:guid}/cancelar")]
+    [HttpPost("{id}/cancelar")]
     public async Task<IActionResult> Cancelar(Guid id, [FromBody] CancelarOrdenRequest request)
     {
         await _mediator.Send(new CancelarOrdenCommand(id, request.Motivo));

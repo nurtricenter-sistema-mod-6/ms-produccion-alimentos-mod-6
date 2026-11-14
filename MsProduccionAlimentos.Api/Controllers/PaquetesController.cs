@@ -31,7 +31,7 @@ public class PaquetesController : ControllerBase
         return CreatedAtAction(nameof(ObtenerPorId), new { id }, new { id });
     }
 
-    [HttpGet("{id:guid}")]
+    [HttpGet("{id}")]
     [Authorize(Roles = Roles.AdminCocinaRepartidor)]
     public async Task<IActionResult> ObtenerPorId(Guid id)
     {
@@ -40,7 +40,7 @@ public class PaquetesController : ControllerBase
         return Ok(paquete);
     }
 
-    [HttpPost("{id:guid}/porciones")]
+    [HttpPost("{id}/porciones")]
     [Authorize(Roles = Roles.AdminCocina)]
     public async Task<IActionResult> AgregarPorcion(Guid id, [FromBody] AgregarPorcionRequest request)
     {
@@ -48,7 +48,7 @@ public class PaquetesController : ControllerBase
         return Created($"/api/paquetes/{id}/porciones/{porcionId}", new { id = porcionId });
     }
 
-    [HttpPost("{id:guid}/porciones/{porcionId:guid}/envasar")]
+    [HttpPost("{id}/porciones/{porcionId}/envasar")]
     [Authorize(Roles = Roles.AdminCocina)]
     public async Task<IActionResult> EnvasarPorcion(Guid id, Guid porcionId)
     {
@@ -56,7 +56,7 @@ public class PaquetesController : ControllerBase
         return NoContent();
     }
 
-    [HttpPost("{id:guid}/entregar")]
+    [HttpPost("{id}/entregar")]
     [Authorize(Roles = Roles.AdminCocina)]
     public async Task<IActionResult> EntregarALogistica(Guid id)
     {
