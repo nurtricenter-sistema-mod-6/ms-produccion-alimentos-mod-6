@@ -35,29 +35,53 @@ La política por defecto exige un usuario autenticado, así que un endpoint nuev
 | `GET /api/integracion/eventos-recibidos` | admin |
 | `GET /health` | público (lo consulta Consul) |
 
-## Errores (S19, REGLAS-MINIMAS D2)
+Un token con más de un `rol` no tiene ninguno (S8): todo endpoint con roles responde 403, igual que el gateway.
 
-Todo error responde `{ "codigo": "...", "mensaje": "..." }` y ninguna entrada realista produce un 500.
+## Respuestas (A5, S27)
+
+Todo éxito es **200 con cuerpo JSON** en camelCase; no hay 201 ni 204. Cada escritura devuelve el recurso
+exactamente como lo devuelve su GET:
+
+| Escritura | Cuerpo |
+|---|---|
+| `POST /api/ordenes`, `POST /api/ordenes/{id}/items/{itemId}/preparar`, `POST /api/ordenes/{id}/cancelar` | `OrdenDto` (`GET /api/ordenes/{id}`) |
+| `POST /api/ordenes/desde-pedidos` | `{ "orden": OrdenDto, "paquetes": [PaqueteDto] }` |
+| `POST /api/paquetes`, `POST /api/paquetes/{id}/porciones`, `.../porciones/{porcionId}/envasar`, `.../entregar` | `PaqueteDto` (`GET /api/paquetes/{id}`) |
+
+`OrdenDto` trae `items[{ id, recetaId, cantidadRequerida, cantidadPreparada }]` y `PaqueteDto` trae
+`porciones[{ id, recetaId, cantidad, estaEnvasada }]`, además de los conteos `totalItems`, `itemsCompletos` y
+`totalPorciones`: así el cliente obtiene el `itemId` y el `porcionId` que piden las rutas de preparar y envasar.
+
+## Errores (S19, S27, REGLAS-MINIMAS D2 y D2.1)
+
+Todo error responde `{ "codigo": "...", "mensaje": "..." }` y ninguna entrada realista produce un 500. Los
+casos genéricos usan el catálogo común de `REGLAS-MINIMAS.md` §2.2 (`Api/Middleware/ErroresGenericos.cs`),
+con el mismo código y mensaje que en los demás servicios. Cada error de negocio tiene un código único.
 
 | HTTP | Códigos |
 |---|---|
-| 400 | `SOLICITUD_INVALIDA` (JSON, ruta o campo ilegible), `DATO_FUERA_DE_RANGO` (texto o número que no entra en la columna), `IDENTIFICADOR_INVALIDO`, `ENCARGADO_COCINA_REQUERIDO`, `LOTE_PRODUCCION_REQUERIDO`, `MOTIVO_CANCELACION_REQUERIDO`, `RECETA_REQUERIDA`, `CANTIDAD_INVALIDA`, `PACIENTE_REQUERIDO`, `NOMBRE_PACIENTE_REQUERIDO`, `DIRECCION_ENTREGA_REQUERIDA`, `NUMERO_ID_REQUERIDO`, `PEDIDOS_REQUERIDOS` |
+| 400 | `SOLICITUD_INVALIDA` (JSON o campo ilegible), `ID_INVALIDO` (id mal formado en la ruta o vacío, con el nombre del campo: T30), `VALOR_INVALIDO` (valor que no se pudo interpretar, sin el texto de la excepción), `DATO_FUERA_DE_RANGO` (texto o número que no entra en la columna), `ELEMENTO_REQUERIDO` (elemento `null` en `items`, `pedidos` o `recetas`), `LOTE_PRODUCCION_REQUERIDO`, `MOTIVO_CANCELACION_REQUERIDO`, `CANTIDAD_INVALIDA` (cantidad de un ítem o porción menor o igual a cero), `NOMBRE_PACIENTE_REQUERIDO`, `DIRECCION_ENTREGA_REQUERIDA`, `NUMERO_ID_REQUERIDO`, `PEDIDOS_REQUERIDOS`, `CANTIDAD_DE_EVENTOS_INVALIDA` (`cantidad` fuera de 1..200 en `eventos-recibidos`) |
+| 400 | `ORDEN_NO_ENCONTRADA`, `ITEM_ORDEN_NO_ENCONTRADO`, `PAQUETE_NO_ENCONTRADO`, `PORCION_NO_ENCONTRADA` (id bien formado que no existe, S27) |
 | 401 | `NO_AUTENTICADO` |
-| 403 | `ACCESO_DENEGADO` |
-| 404 | `ORDEN_NO_ENCONTRADA`, `ITEM_ORDEN_NO_ENCONTRADO`, `PAQUETE_NO_ENCONTRADO`, `PORCION_NO_ENCONTRADA`, `RECURSO_NO_ENCONTRADO` (ruta inexistente) |
+| 403 | `ACCESO_DENEGADO` (rol insuficiente o token con varios roles) |
+| 404 | `RECURSO_NO_ENCONTRADO`: solo una ruta que no existe |
 | 405 | `METODO_NO_PERMITIDO` |
-| 409 | `ORDEN_NO_PENDIENTE`, `ORDEN_CON_ITEMS_INCOMPLETOS`, `ORDEN_YA_COMPLETADA`, `CANTIDAD_EXCEDE_REQUERIDA`, `PAQUETE_NO_EN_PREPARACION`, `PORCIONES_SIN_ENVASAR`, `RECETAS_PENDIENTES`, `PAQUETE_NO_LISTO`, `DIRECCION_PENDIENTE`, `DATOS_PACIENTE_PENDIENTES`, `CONTRATO_PENDIENTE`, `PORCION_YA_ENVASADA`, `CONFLICTO_DE_DATOS` (índice único, FK o concurrencia) |
-| 503 | `SERVICIO_NO_DISPONIBLE` (SQL Server o RabbitMQ inalcanzable) |
+| 409 | `ORDEN_NO_PENDIENTE`, `ORDEN_CON_ITEMS_INCOMPLETOS`, `ORDEN_YA_COMPLETADA`, `CANTIDAD_EXCEDE_REQUERIDA`, `PAQUETE_NO_EN_PREPARACION`, `PORCIONES_SIN_ENVASAR`, `RECETAS_PENDIENTES`, `PAQUETE_NO_LISTO`, `DIRECCION_PENDIENTE`, `DATOS_PACIENTE_PENDIENTES`, `CONTRATO_PENDIENTE`, `PORCION_YA_ENVASADA`, `CONFLICTO_DE_DATOS` (índice único o FK), `CONFLICTO_DE_CONCURRENCIA` |
+| 413 | `SOLICITUD_DEMASIADO_GRANDE` |
+| 415 | `TIPO_DE_CONTENIDO_NO_SOPORTADO` |
+| 503 | `SERVICIO_NO_DISPONIBLE` (SQL Server sin conexión o RabbitMQ inalcanzable) |
 | 500 | `ERROR_INTERNO`, con mensaje fijo, solo para un bug real |
 
 Los códigos de negocio viven en `Domain/Errores/ErroresProduccion.cs`; la traducción a HTTP, en
-`Api/Middleware/ExceptionHandlingMiddleware.cs`.
+`Api/Middleware/ExceptionHandlingMiddleware.cs`. Las rutas no tienen restricciones `:guid`: un id mal formado
+llega al model binding y responde 400 `ID_INVALIDO`, no 404.
 
 ## Salud (S8, REGLAS-MINIMAS H2)
 
 `GET /health` comprueba SQL Server (conexión real y `SELECT 1`, 3 s) y RabbitMQ (conexión abierta) y
-responde 200 si ambos están bien o **503** si alguno falla, con
-`{ "estado", "comprobaciones": { "base_de_datos", "rabbitmq" }, "detalle" }`. Con
+responde 200 si ambos están bien o **503** si alguno falla, con el cuerpo común de H2:
+`{ "estado": "DISPONIBLE", "componentes": [{ "nombre": "baseDeDatos", "estado": "DISPONIBLE" }, { "nombre": "broker", "estado": "DISPONIBLE" }] }`
+(`NO_DISPONIBLE` en lo que falla), sin descripciones ni excepciones. Con
 `RabbitMq:Habilitado=false` (tests o ejecución sin broker) RabbitMQ se informa como «no configurado» y no
 hace fallar `/health`.
 
@@ -75,6 +99,8 @@ migración `FechasAuditoria` con la hora de la base en UTC-4.
 Inbox idempotente: el efecto del manejador y la fila de `EventosProcesados` se guardan en el mismo
 `SaveChanges` (M5). Un payload que viola el contrato va directo a `ms-produccion.eventos.dlq`; un fallo
 transitorio se reintenta una vez y después va a la DLQ (M3). Se aceptan snake_case y camelCase (M7).
+Un decimal en texto (`cantidad` del plan, `latitud`, `longitud`) se lee en cultura invariante, solo con punto
+decimal: un separador de miles (`"1,50"`, `"1,500.00"`) es una violación de contrato y va a la DLQ (T30).
 
 | Routing key | Productor | Efecto |
 |---|---|---|
