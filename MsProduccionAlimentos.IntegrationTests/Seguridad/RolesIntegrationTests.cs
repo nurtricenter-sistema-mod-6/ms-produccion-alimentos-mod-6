@@ -41,6 +41,21 @@ public class RolesIntegrationTests : IAsyncLifetime
         await ErroresHttpIntegrationTests.AfirmarErrorAsync(response, HttpStatusCode.Unauthorized, "NO_AUTENTICADO");
     }
 
+    // S8 (REGLAS-MINIMAS, L50 #17): un token con más de un rol no tiene ninguno, aunque uno sea admin.
+    [Fact]
+    public async Task ListarOrdenes_TokenConVariosRoles_Retorna403()
+    {
+        // Arrange
+        using var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TokenDePrueba.Generar(new[] { "paciente", "admin" }));
+
+        // Act
+        var response = await client.GetAsync("/api/ordenes");
+
+        // Assert
+        await ErroresHttpIntegrationTests.AfirmarErrorAsync(response, HttpStatusCode.Forbidden, "ACCESO_DENEGADO");
+    }
+
     [Fact]
     public async Task ListarOrdenes_RolPaciente_Retorna403ConCodigo()
     {

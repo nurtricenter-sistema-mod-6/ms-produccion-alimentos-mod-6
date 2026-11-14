@@ -11,16 +11,22 @@ namespace MsProduccionAlimentos.IntegrationTests.Infrastructure;
 /// </summary>
 public static class TokenDePrueba
 {
-    public static string Generar(string rol)
+    public static string Generar(string rol) => Generar(new[] { rol });
+
+    // Un claim "rol" por elemento: con más de uno, el JWT lleva "rol" como lista (S8).
+    public static string Generar(string[] roles)
     {
         var credenciales = new SigningCredentials(
             new SymmetricSecurityKey(Encoding.UTF8.GetBytes("nurtricenter-secreto-compartido-2026")),
             SecurityAlgorithms.HmacSha256);
 
+        var claims = new List<Claim> { new(JwtRegisteredClaimNames.Sub, "tests") };
+        claims.AddRange(roles.Select(r => new Claim("rol", r)));
+
         var token = new JwtSecurityToken(
             issuer: "nurtricenter-gateway",
             audience: "nurtricenter-api",
-            claims: new[] { new Claim(JwtRegisteredClaimNames.Sub, "tests"), new Claim("rol", rol) },
+            claims: claims,
             expires: DateTime.UtcNow.AddMinutes(10),
             signingCredentials: credenciales);
 
