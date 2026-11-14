@@ -8,5 +8,9 @@ public record OrdenDto(
     string LoteProduccion,
     int TotalItems,
     int ItemsCompletos,
+    IReadOnlyList<ItemOrdenDto> Items,
     DateTimeOffset FechaCreacion,
     DateTimeOffset FechaModificacion);
+
+/// <summary>A5: el cliente obtiene el itemId para marcarlo preparado.</summary>
+public record ItemOrdenDto(Guid Id, Guid RecetaId, int CantidadRequerida, int CantidadPreparada);

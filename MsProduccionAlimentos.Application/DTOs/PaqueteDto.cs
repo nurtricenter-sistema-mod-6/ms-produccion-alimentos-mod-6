@@ -11,5 +11,9 @@ public record PaqueteDto(
     bool DireccionPendiente,
     bool DatosPacientePendientes,
     int TotalPorciones,
+    IReadOnlyList<PorcionDto> Porciones,
     DateTimeOffset FechaCreacion,
     DateTimeOffset FechaModificacion);
+
+/// <summary>A5: el cliente obtiene el porcionId para envasarla.</summary>
+public record PorcionDto(Guid Id, Guid RecetaId, decimal Cantidad, bool EstaEnvasada);

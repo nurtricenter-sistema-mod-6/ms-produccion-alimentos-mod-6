@@ -229,7 +229,7 @@ public class CorteIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task AgregarPorcion_PaquetePendienteRecetasDelCorte_Retorna201YQuedaEnPreparacion()
+    public async Task AgregarPorcion_PaquetePendienteRecetasDelCorte_Retorna200YQuedaEnPreparacion()
     {
         // Arrange
         await PrepararReplicasAsync();
@@ -247,8 +247,8 @@ public class CorteIntegrationTests : IAsyncLifetime
         var response = await client.PostAsJsonAsync($"/api/paquetes/{paqueteId}/porciones", new { recetaId = Guid.NewGuid(), cantidad = 1.5m });
 
         // Assert
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var paquete = await client.GetFromJsonAsync<JsonElement>($"/api/paquetes/{paqueteId}");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var paquete = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("EnPreparacion", paquete.GetProperty("estado").GetString());
         Assert.Equal(1, paquete.GetProperty("totalPorciones").GetInt32());
     }

@@ -46,7 +46,7 @@ public class OrdenesIntegrationTests : IAsyncLifetime
     // Test 1 — Flujo correcto: GenerarOrdenDesdePedidos con dos pacientes
     // -----------------------------------------------------------------------
     [Fact]
-    public async Task GenerarOrdenDesdePedidos_ConDosPacientes_Retorna201ConOrdenYDosPaquetes()
+    public async Task GenerarOrdenDesdePedidos_ConDosPacientes_Retorna200ConOrdenYDosPaquetes()
     {
         // Arrange
         var encargadoCocinaId = Guid.NewGuid();
@@ -89,25 +89,25 @@ public class OrdenesIntegrationTests : IAsyncLifetime
         var response = await _client.PostAsJsonAsync("/api/ordenes/desde-pedidos", request);
 
         // Assert — HTTP
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        // Assert — Body
-        var body = await response.Content.ReadFromJsonAsync<GenerarOrdenDesdePedidosResultDto>(JsonOptions);
+        // Assert — Body (A5: la orden y sus paquetes como los devuelven sus GET)
+        var body = await response.Content.ReadFromJsonAsync<OrdenConPaquetesRespuesta>(JsonOptions);
         Assert.NotNull(body);
-        Assert.NotEqual(Guid.Empty, body.OrdenId);
-        Assert.NotNull(body.PaqueteIds);
-        Assert.Equal(2, body.PaqueteIds.Count);
+        Assert.NotEqual(Guid.Empty, body.Orden.Id);
+        Assert.Equal(2, body.Paquetes.Count);
+        var ordenId = body.Orden.Id;
 
         // Assert — Persistencia
         using var scope = _factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<NurTricenterDbContext>();
 
         var todasOrdenes = await context.OrdenesProd.ToListAsync();
-        var orden = todasOrdenes.FirstOrDefault(o => o.Id.Valor == body.OrdenId);
+        var orden = todasOrdenes.FirstOrDefault(o => o.Id.Valor == ordenId);
         Assert.NotNull(orden);
 
         var todosPaquetes = await context.Paquetes.ToListAsync();
-        var paquetes = todosPaquetes.Where(p => p.OrdenId.Valor == body.OrdenId).ToList();
+        var paquetes = todosPaquetes.Where(p => p.OrdenId.Valor == ordenId).ToList();
         Assert.Equal(2, paquetes.Count);
     }
 
@@ -137,7 +137,7 @@ public class OrdenesIntegrationTests : IAsyncLifetime
     // Test 3 — Flujo correcto: POST /api/ordenes (endpoint simple)
     // -----------------------------------------------------------------------
     [Fact]
-    public async Task GenerarOrdenPorEndpointSimple_ConDatosValidos_Retorna201YPersiste()
+    public async Task GenerarOrdenPorEndpointSimple_ConDatosValidos_Retorna200YPersiste()
     {
         // Arrange
         var request = new
@@ -156,10 +156,10 @@ public class OrdenesIntegrationTests : IAsyncLifetime
         var response = await _client.PostAsJsonAsync("/api/ordenes", request);
 
         // Assert — HTTP
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        // Assert — Body
-        var body = await response.Content.ReadFromJsonAsync<CreatedIdDto>(JsonOptions);
+        // Assert — Body (A5: la orden como la devuelve su GET)
+        var body = await response.Content.ReadFromJsonAsync<IdRespuesta>(JsonOptions);
         Assert.NotNull(body);
         Assert.NotEqual(Guid.Empty, body.Id);
 
@@ -176,7 +176,7 @@ public class OrdenesIntegrationTests : IAsyncLifetime
 }
 
 // DTOs de respuesta para deserializar
-file record GenerarOrdenDesdePedidosResultDto(Guid OrdenId, List<Guid> PaqueteIds);
-file record CreatedIdDto(Guid Id);
+file record IdRespuesta(Guid Id);
+file record OrdenConPaquetesRespuesta(IdRespuesta Orden, List<IdRespuesta> Paquetes);
 
 // DTO para deserializar la respuesta de /api/auth/login

@@ -130,7 +130,7 @@ public class FechasAuditoriaIntegrationTests : IAsyncLifetime
         var response = await _client.PostAsJsonAsync("/api/ordenes/desde-pedidos", request);
         response.EnsureSuccessStatusCode();
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        return json.RootElement.GetProperty("paqueteIds")[0].GetGuid();
+        return json.RootElement.GetProperty("paquetes")[0].GetProperty("id").GetGuid();
     }
 
     private async Task<Guid> ObtenerPrimerItemAsync(Guid ordenId)
