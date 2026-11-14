@@ -23,9 +23,9 @@ public class HealthIntegrationTests
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.Equal("Healthy", json.RootElement.GetProperty("estado").GetString());
-        Assert.Equal("Healthy", json.RootElement.GetProperty("comprobaciones").GetProperty("base_de_datos").GetString());
-        Assert.Equal("Healthy", json.RootElement.GetProperty("comprobaciones").GetProperty("rabbitmq").GetString());
+        Assert.Equal("DISPONIBLE", json.RootElement.GetProperty("estado").GetString());
+        Assert.Equal("DISPONIBLE", Componente(json, "baseDeDatos"));
+        Assert.Equal("DISPONIBLE", Componente(json, "broker"));
     }
 
     [Fact]
@@ -43,7 +43,17 @@ public class HealthIntegrationTests
         // Assert
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.Equal("Unhealthy", json.RootElement.GetProperty("estado").GetString());
-        Assert.Equal("Unhealthy", json.RootElement.GetProperty("comprobaciones").GetProperty("base_de_datos").GetString());
+        Assert.Equal("NO_DISPONIBLE", json.RootElement.GetProperty("estado").GetString());
+        Assert.Equal("NO_DISPONIBLE", Componente(json, "baseDeDatos"));
+        // H2: el cuerpo no expone la excepción ni la descripción de la falla.
+        Assert.Equal(new[] { "estado", "componentes" }, json.RootElement.EnumerateObject().Select(p => p.Name));
+        Assert.All(json.RootElement.GetProperty("componentes").EnumerateArray(),
+            c => Assert.Equal(new[] { "nombre", "estado" }, c.EnumerateObject().Select(p => p.Name)));
     }
+
+    // H2 (S27): {estado, componentes[{nombre, estado}]} con DISPONIBLE / NO_DISPONIBLE, igual en todos los servicios.
+    private static string? Componente(JsonDocument json, string nombre) =>
+        json.RootElement.GetProperty("componentes").EnumerateArray()
+            .Single(c => c.GetProperty("nombre").GetString() == nombre)
+            .GetProperty("estado").GetString();
 }

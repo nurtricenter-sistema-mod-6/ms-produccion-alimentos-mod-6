@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using MsProduccionAlimentos.Api.Middleware;
+using MsProduccionAlimentos.Api.Salud;
 using MsProduccionAlimentos.Api.ServiceDiscovery;
 using MsProduccionAlimentos.Application.Commands.GenerarOrden;
 using MsProduccionAlimentos.Infrastructure;
@@ -111,8 +112,8 @@ builder.Services.AddAuthorization(options =>
 // da de baja al apagarse. Consul además le hace health check a GET /health cada 10s.
 // S8: /health comprueba SQL Server y RabbitMQ (Infrastructure/Salud).
 builder.Services.AddHealthChecks()
-    .AddCheck<BaseDeDatosHealthCheck>("base_de_datos", timeout: TimeSpan.FromSeconds(5))
-    .AddCheck<RabbitMqHealthCheck>("rabbitmq", timeout: TimeSpan.FromSeconds(5));
+    .AddCheck<BaseDeDatosHealthCheck>(RespuestaSalud.BaseDeDatos, timeout: TimeSpan.FromSeconds(5))
+    .AddCheck<RabbitMqHealthCheck>(RespuestaSalud.Broker, timeout: TimeSpan.FromSeconds(5));
 builder.Services.RegisterServiceToServiceDiscovery(builder.Configuration);
 
 builder.Services.AddSwaggerGen(options =>
@@ -166,20 +167,11 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 // S8 (REGLAS-MINIMAS H2): lo consulta Consul para saber si esta instancia puede atender.
-// Comprueba la base y el broker; responde 503 si alguno falla. Público a propósito: Consul
-// le pega directo, sin token.
+// Comprueba la base y el broker; responde 503 si alguno falla, con el cuerpo común de H2
+// (sin descripciones ni excepciones). Público a propósito: Consul le pega directo, sin token.
 app.MapHealthChecks("/health", new HealthCheckOptions
 {
-    ResponseWriter = async (context, informe) =>
-    {
-        context.Response.ContentType = "application/json";
-        await context.Response.WriteAsJsonAsync(new
-        {
-            estado = informe.Status.ToString(),
-            comprobaciones = informe.Entries.ToDictionary(e => e.Key, e => e.Value.Status.ToString()),
-            detalle = informe.Entries.ToDictionary(e => e.Key, e => e.Value.Description),
-        });
-    },
+    ResponseWriter = RespuestaSalud.EscribirAsync,
 }).AllowAnonymous();
 
 app.MapControllers();
