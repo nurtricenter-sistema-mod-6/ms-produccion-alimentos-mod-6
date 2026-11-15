@@ -156,8 +156,9 @@ decimal: un separador de miles (`"1,50"`, `"1,500.00"`) es una violación de con
 ```
 dotnet test MsProduccionAlimentos.Tests              # unitarios (dominio, handlers, arquitectura)
 dotnet test MsProduccionAlimentos.IntegrationTests   # SQL Server real con Testcontainers: necesita Docker
-dotnet test MsProduccionAlimentos.ContractTests      # Pact con ms-pacientes y un test por evento consumido
+dotnet test MsProduccionAlimentos.ContractTests      # un test por evento consumido (EventosConsumidosContractTests)
 ```
 
 Los tests de integración levantan un contenedor `mcr.microsoft.com/mssql/server:2022-latest` y aplican las
-migraciones (nunca SQLite ni base en memoria). El pact consumidor se escribe en `pacts/`.
+migraciones (nunca SQLite ni base en memoria). El pact HTTP con ms-pacientes se retiró en P9: el servicio no
+llama por HTTP a otros servicios (A4).
