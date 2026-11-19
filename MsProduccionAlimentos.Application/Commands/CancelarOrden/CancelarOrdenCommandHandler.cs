@@ -12,15 +12,18 @@ public class CancelarOrdenCommandHandler : IRequestHandler<CancelarOrdenCommand,
     private readonly IOrdenRepository _repository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IIntegrationEventOutbox _outbox;
+    private readonly TimeProvider _reloj;
 
     public CancelarOrdenCommandHandler(
         IOrdenRepository repository,
         IUnitOfWork unitOfWork,
-        IIntegrationEventOutbox outbox)
+        IIntegrationEventOutbox outbox,
+        TimeProvider reloj)
     {
         _repository = repository;
         _unitOfWork = unitOfWork;
         _outbox = outbox;
+        _reloj = reloj;
     }
 
     public async Task<Unit> Handle(CancelarOrdenCommand request, CancellationToken cancellationToken)
@@ -28,7 +31,8 @@ public class CancelarOrdenCommandHandler : IRequestHandler<CancelarOrdenCommand,
         var orden = await _repository.ObtenerPorId(OrdenId.De(request.OrdenId))
             ?? throw ErroresProduccion.OrdenNoEncontrada(request.OrdenId);
 
-        orden.Cancelar(request.Motivo);
+        // S21 (INC-19): el instante sale del reloj inyectable y el evento lo conserva en UTC.
+        orden.Cancelar(request.Motivo, _reloj.GetUtcNow().UtcDateTime);
 
         // Patrón Transactional Outbox: el evento de integración se encola en el mismo
         // DbContext que el aggregate, así que se persiste atómicamente junto con la

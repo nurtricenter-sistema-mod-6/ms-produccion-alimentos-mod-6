@@ -7,6 +7,9 @@ namespace MsProduccionAlimentos.Tests.Domain;
 
 public class OrdenProduccionTests
 {
+    // S21 (INC-19): el instante de la cancelación lo recibe el agregado; nunca lee el reloj.
+    private static readonly DateTime Instante = new(2026, 3, 12, 18, 30, 0, DateTimeKind.Utc);
+
     // --- Generar ---
 
     [Fact]
@@ -45,7 +48,7 @@ public class OrdenProduccionTests
     {
         // Arrange
         var orden = OrdenProduccion.Generar(Guid.NewGuid(), "LOTE-001", DateOnly.FromDateTime(DateTime.Today));
-        orden.Cancelar("motivo de prueba");
+        orden.Cancelar("motivo de prueba", Instante);
 
         // Act & Assert
         var ex = Assert.Throws<DomainException>(() => orden.AgregarItem(Guid.NewGuid(), 3));
@@ -65,7 +68,7 @@ public class OrdenProduccionTests
         orden.Completar();
 
         // Act & Assert
-        var ex = Assert.Throws<DomainException>(() => orden.Cancelar("motivo"));
+        var ex = Assert.Throws<DomainException>(() => orden.Cancelar("motivo", Instante));
         Assert.Equal("ORDEN_YA_COMPLETADA", ex.Codigo);
     }
 
@@ -76,7 +79,7 @@ public class OrdenProduccionTests
         var orden = OrdenProduccion.Generar(Guid.NewGuid(), "LOTE-001", DateOnly.FromDateTime(DateTime.Today));
 
         // Act
-        orden.Cancelar("motivo de cancelación");
+        orden.Cancelar("motivo de cancelación", Instante);
 
         // Assert
         Assert.Equal(EstadoOrden.Cancelada, orden.Estado);
@@ -89,10 +92,24 @@ public class OrdenProduccionTests
         var orden = OrdenProduccion.Generar(Guid.NewGuid(), "LOTE-001", DateOnly.FromDateTime(DateTime.Today));
 
         // Act
-        orden.Cancelar("motivo de cancelación");
+        orden.Cancelar("motivo de cancelación", Instante);
 
         // Assert
         Assert.Contains(orden.EventosOcurridos, e => e is OrdenCancelada);
+    }
+
+    [Fact]
+    public void Cancelar_CuandoEstaPendiente_FechaCancelacionEsElInstanteRecibido()
+    {
+        // Arrange
+        var orden = OrdenProduccion.Generar(Guid.NewGuid(), "LOTE-001", new DateOnly(2026, 3, 12));
+
+        // Act
+        orden.Cancelar("motivo de cancelación", Instante);
+
+        // Assert
+        var evento = Assert.IsType<OrdenCancelada>(Assert.Single(orden.EventosOcurridos));
+        Assert.Equal(Instante, evento.FechaCancelacion);
     }
 
     // --- Completar ---

@@ -74,7 +74,8 @@ public class OrdenProduccion
         Estado = EstadoOrden.Completada;
     }
 
-    public void Cancelar(string motivo)
+    // S21 (INC-19): el agregado no lee el reloj; recibe el instante (UTC) de la cancelación.
+    public void Cancelar(string motivo, DateTime fechaCancelacion)
     {
         if (Estado == EstadoOrden.Completada)
             throw ErroresProduccion.OrdenYaCompletada();
@@ -82,7 +83,7 @@ public class OrdenProduccion
             throw ErroresProduccion.MotivoCancelacionRequerido();
 
         Estado = EstadoOrden.Cancelada;
-        _eventos.Add(OrdenCancelada.Crear(Id, motivo));
+        _eventos.Add(OrdenCancelada.Crear(Id, motivo, fechaCancelacion));
     }
 
     public void LimpiarEventos() => _eventos.Clear();

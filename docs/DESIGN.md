@@ -225,7 +225,7 @@ stateDiagram-v2
 
 Catálogo completo y campos: [`ESTADO-IMPLEMENTACION.md` §5](../../../ESTADO-IMPLEMENTACION.md). Aquí solo lo que hace este servicio.
 
-**Publica** (camelCase, `JsonEventos.Opciones`, enums como texto; el instante lo toma el `TimeProvider` en UTC; `OrdenCancelada.FechaCancelacion` usa `DateTime.UtcNow`):
+**Publica** (camelCase, `JsonEventos.Opciones`, enums como texto; el instante lo toma el `TimeProvider` en UTC; `OrdenCancelada.FechaCancelacion` también: `CancelarOrdenCommandHandler` lo pasa a `OrdenProduccion.Cancelar`, INC-19):
 
 | Routing key | Quién lo arma | Notas |
 |---|---|---|
@@ -444,7 +444,7 @@ SQL Server vía EF Core 8 (`NurTricenterDbContext`, reintentos de conexión: 10 
 |---|---|---|
 | Unitarias | `MsProduccionAlimentos.Tests` | Dominio (agregados, `Etiqueta`, ids vacíos, corte), handlers de Application con dobles, arquitectura de capas (`CapasTests`) |
 | Integración | `MsProduccionAlimentos.IntegrationTests` | API real con `WebApplicationFactory` y SQL Server 2022 en Testcontainers: respuestas 200, errores, roles, health, auditoría, corte D-1 con inbox (`CorteIntegrationTests`), outbox de `orden.cancelada` (`OutboxIntegrationTests`) |
-| Contrato | `MsProduccionAlimentos.ContractTests` | `EventosConsumidosContractTests`: tests xUnit (sin Pact) que pasan a cada manejador el payload con la forma que publica el productor, al menos uno por evento consumido con efecto |
+| Contrato | `MsProduccionAlimentos.ContractTests` | `EventosConsumidosContractTests`: tests xUnit (sin Pact) que pasan a cada manejador el payload con la forma que publica el productor, al menos uno por evento consumido con efecto. `EventosPublicadosContractTests`: serializa `paquetes.listos` y `orden.cancelada` con `JsonEventos.Opciones`, como el outbox, y compara los campos con el catálogo §5 y el payload que documenta logística (INC-26) |
 
 Cómo correrlas (desde `katering/ms-produccion-alimentos`):
 
@@ -457,7 +457,7 @@ dotnet test MsProduccionAlimentos.ContractTests      # contrato de los eventos c
 - Stack: xUnit, Moq, Testcontainers.MsSql 4.15.0, `Microsoft.AspNetCore.Mvc.Testing`. Sin FluentAssertions. `MsProduccionAlimentos.ContractTests.csproj` referencia PactNet 5.0.0, pero ningún test lo usa (§19, punto 11).
 - La integración usa una base real (nunca en memoria ni SQLite). El `TimeProvider` se reemplaza por un reloj fijo (`RelojFijo`) y `RabbitMq:Habilitado=false`; el consumo se prueba llamando a `ProcesadorEventosIntegracion` directamente, sin broker.
 - Pact: no hay. Sin HTTP síncrono entre servicios (A4).
-- Regla de cobertura: K4 (un test por invariante, un test de contrato por evento consumido, outbox e inbox con integración). No hay umbral numérico de cobertura configurado (no verificado).
+- Regla de cobertura: K4 (un test por invariante, un test de contrato por evento consumido o publicado, outbox e inbox con integración). No hay umbral numérico de cobertura configurado (no verificado).
 
 ## 16. Trazabilidad
 
@@ -527,7 +527,7 @@ cd ../katering/ms-produccion-alimentos && docker compose up -d --build
 
 ## 19. Desviaciones conocidas
 
-Solo las vigentes. No hay entradas de este servicio abiertas en [`INCOHERENCIAS.md`](../../../INCOHERENCIAS.md).
+Solo las vigentes (la numeración se conserva; la fila 5, K4 en eventos publicados, se cerró con INC-26). No hay entradas de este servicio abiertas en [`INCOHERENCIAS.md`](../../../INCOHERENCIAS.md).
 
 | # | Desviación | Estado |
 |---|---|---|
@@ -535,8 +535,7 @@ Solo las vigentes. No hay entradas de este servicio abiertas en [`INCOHERENCIAS.
 | 2 | **`OrdenProduccion.Completar()` no tiene comando ni endpoint**, y `EstadoOrden.EnPreparacion` no se asigna nunca: una orden solo pasa de `Pendiente` a `Cancelada` por HTTP. | Abierta; el dominio y su test existen. Falta decidir quién completa la orden (no es una contradicción entre documentos: es una brecha del flujo) |
 | 3 | **`Cancelar` no tiene guarda de estado `Cancelada`**: cancelar dos veces publica dos `orden.cancelada`. `MarcarItemPreparado` tampoco valida el estado de la orden. | Observado en el código; sin test que lo fije |
 | 4 | **Cancelar una orden no cancela sus paquetes**; el servicio no consume `contrato.cancelado` ni `calendario.cancelado` (catálogo §4.2). | Abierta |
-| 5 | **K4 en eventos publicados:** no hay test de contrato (Pact o similar) para `paquetes.listos` ni `orden.cancelada`; solo tests unitarios que verifican que se encolan. | Abierta |
-| 6 | **S21:** `ZonaNegocio.Hoy(TimeProvider)` existe pero ninguna lógica lo usa (el servicio no calcula «hoy»); `OrdenCancelada.Crear` usa `DateTime.UtcNow` en el dominio, sin reloj inyectable. | Abierta, impacto bajo |
+| 6 | **S21:** `ZonaNegocio.Hoy(TimeProvider)` existe pero ninguna lógica lo usa (el servicio no calcula «hoy»). La fecha de `OrdenCancelada` ya sale del reloj inyectable (INC-19). | Abierta, impacto bajo |
 | 7 | **Sin control de concurrencia optimista** en los agregados (§14). | Abierta |
 | 8 | **`Paquete.OrdenId` sin FK** y `POST /api/paquetes` no comprueba que la orden exista. | Abierta |
 | 9 | **`GET /api/ordenes` devuelve todas las órdenes** sin paginación. | Abierta |
@@ -546,7 +545,7 @@ Solo las vigentes. No hay entradas de este servicio abiertas en [`INCOHERENCIAS.
 **Contradicciones entre este documento y otros (G3, el código manda):**
 
 - `README.md` del servicio, tabla de migraciones: lista dos (`FechasAuditoria`, `CorteD1YReplicaPlanes`); el código tiene cinco (§14).
-- `ESTADO-IMPLEMENTACION.md` §4.2: fila «Valores por defecto riesgosos» dice que sin réplica usa `ContratoCateringId = Guid.Empty`; el código lanza 409 `CONTRATO_PENDIENTE` desde P7 (solo quedan las coordenadas). La fila «Tests» cita conteos que este documento no verifica.
+- `ESTADO-IMPLEMENTACION.md` §4.2: la fila «Tests» cita conteos que este documento no verifica.
 
 ## 20. Fuera de alcance
 
