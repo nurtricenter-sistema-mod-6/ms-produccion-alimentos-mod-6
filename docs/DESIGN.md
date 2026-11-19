@@ -532,6 +532,7 @@ Solo las vigentes (la numeración se conserva; la fila 5, K4 en eventos publicad
 | # | Desviación | Estado |
 |---|---|---|
 | 1 | **Coordenadas por defecto** `(-17.7833, -63.1821)` en `paquetes.listos` cuando la réplica no trae latitud y longitud (excepción documentada de D6). | Aceptada: LOG-INC-4 en `INCOHERENCIAS.md` (opción C, decisión del usuario, P7), hasta que catering geolocalice |
+| 7 | **Zona y ciudad por defecto** en `paquetes.listos`: `"Sin zona"` cuando la entrega no trae zona y la ciudad fija `"Santa Cruz de la Sierra"`, como constantes de `EntregarALogisticaCommandHandler` (excepción documentada de D6 y K2). | Aceptada: INC-29 (opción B, decisión del usuario), con la misma vigencia que la fila 1 |
 | 2 | **`OrdenProduccion.Completar()` no tiene comando ni endpoint**, y `EstadoOrden.EnPreparacion` no se asigna nunca: una orden solo pasa de `Pendiente` a `Cancelada` por HTTP. | Abierta; el dominio y su test existen. Falta decidir quién completa la orden (no es una contradicción entre documentos: es una brecha del flujo) |
 | 3 | **`Cancelar` no tiene guarda de estado `Cancelada`**: cancelar dos veces publica dos `orden.cancelada`. `MarcarItemPreparado` tampoco valida el estado de la orden. | Observado en el código; sin test que lo fije |
 | 4 | **Cancelar una orden no cancela sus paquetes**; el servicio no consume `contrato.cancelado` ni `calendario.cancelado` (catálogo §4.2). | Abierta |

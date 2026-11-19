@@ -54,7 +54,7 @@ public static class ErroresProduccion
     public static DomainException PorcionYaEnvasada() =>
         Conflicto("PORCION_YA_ENVASADA", "La porción ya fue envasada.");
 
-    // --- No encontrado (404) ---
+    // --- No encontrado (400, S27: el 404 es solo para un path inexistente) ---
     public static DomainException OrdenNoEncontrada(Guid id) =>
         NoEncontrado("ORDEN_NO_ENCONTRADA", $"No se encontró la orden con Id '{id}'.");
     public static DomainException ItemOrdenNoEncontrado(Guid id) =>
