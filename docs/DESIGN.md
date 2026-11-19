@@ -1,7 +1,7 @@
 # ms-produccion-alimentos — Diseño
 
 BC5 Producción de alimentos · .NET 8, EF Core 8, MediatR 12.5.0, SQL Server, RabbitMQ.Client 6.8.1, Consul · puerto host 5234 (contenedor 8080).
-Verificado contra el código en el commit `d265fa2` (rama `feat/plan-adecuacion`). Si este documento y el código se contradicen, manda el código (G3).
+Verificado contra el código en el commit `7ae0173` (rama `feat/plan-adecuacion`). Si este documento y el código se contradicen, manda el código (G3).
 
 ## Índice
 
@@ -258,7 +258,7 @@ Catálogo completo y campos: [`ESTADO-IMPLEMENTACION.md` §5](../../../ESTADO-IM
 
 **Lectura de decimales (T30).** Un número JSON se lee tal cual; un texto (por ejemplo `"1.50"`, como lo publica ms-plan-nutricional) se lee con cultura invariante, con signo, espacios y punto decimal, **sin separador de miles** (`NumberStyles.Number & ~AllowThousands`). `"1,50"` o `"1,500.00"` no son un número: `FormatException` ⇒ DLQ. Vale para `cantidad` del plan, `latitud` y `longitud`. Fechas: `yyyy-MM-dd` con `TryParseExact`; nunca `Parse`.
 
-**HTTP síncrono.** Ninguno (A4). El antiguo `PacientesApiClient`, que no estaba en DI y solo usaba un test Pact, se retiró en P9 junto con su pact.
+**HTTP síncrono.** Ninguno: sin HTTP síncrono entre servicios (A4).
 
 ## 10. Diseño CQRS
 
@@ -440,27 +440,24 @@ SQL Server vía EF Core 8 (`NurTricenterDbContext`, reintentos de conexión: 10 
 
 ## 15. Plan de pruebas
 
-Conteos medidos ahora con `grep` de `[Fact]`/`[Theory]` por proyecto (métodos; un `[Theory]` cuenta una vez aunque tenga varios `[InlineData]`):
-
-| Capa | Proyecto | `[Fact]` | `[Theory]` | Qué cubre |
-|---|---|---:|---:|---|
-| Unitarias | `MsProduccionAlimentos.Tests` | 82 | 2 | Dominio (agregados, `Etiqueta`, ids vacíos, corte), handlers de Application con dobles, arquitectura de capas (`CapasTests`) |
-| Integración | `MsProduccionAlimentos.IntegrationTests` | 66 | 2 | API real con `WebApplicationFactory` y SQL Server 2022 en Testcontainers: respuestas 200, errores, roles, health, auditoría, corte D-1 con inbox, outbox de `orden.cancelada` |
-| Contrato | `MsProduccionAlimentos.ContractTests` | 13 | 0 | Un test por evento consumido con la forma que publica el productor (P9 retiró el Pact HTTP hacia ms-pacientes) |
+| Capa | Proyecto | Qué cubre |
+|---|---|---|
+| Unitarias | `MsProduccionAlimentos.Tests` | Dominio (agregados, `Etiqueta`, ids vacíos, corte), handlers de Application con dobles, arquitectura de capas (`CapasTests`) |
+| Integración | `MsProduccionAlimentos.IntegrationTests` | API real con `WebApplicationFactory` y SQL Server 2022 en Testcontainers: respuestas 200, errores, roles, health, auditoría, corte D-1 con inbox (`CorteIntegrationTests`), outbox de `orden.cancelada` (`OutboxIntegrationTests`) |
+| Contrato | `MsProduccionAlimentos.ContractTests` | `EventosConsumidosContractTests`: tests xUnit (sin Pact) que pasan a cada manejador el payload con la forma que publica el productor, al menos uno por evento consumido con efecto |
 
 Cómo correrlas (desde `katering/ms-produccion-alimentos`):
 
 ```
 dotnet test MsProduccionAlimentos.Tests              # unitarias
 dotnet test MsProduccionAlimentos.IntegrationTests   # necesita Docker (Testcontainers)
-dotnet test MsProduccionAlimentos.ContractTests      # genera/actualiza pacts/
+dotnet test MsProduccionAlimentos.ContractTests      # contrato de los eventos consumidos
 ```
 
-- Stack: xUnit, Moq, PactNet 5.0.0, Testcontainers.MsSql 4.15.0, `Microsoft.AspNetCore.Mvc.Testing`. Sin FluentAssertions.
+- Stack: xUnit, Moq, Testcontainers.MsSql 4.15.0, `Microsoft.AspNetCore.Mvc.Testing`. Sin FluentAssertions. `MsProduccionAlimentos.ContractTests.csproj` referencia PactNet 5.0.0, pero ningún test lo usa (§19, punto 11).
 - La integración usa una base real (nunca en memoria ni SQLite). El `TimeProvider` se reemplaza por un reloj fijo (`RelojFijo`) y `RabbitMq:Habilitado=false`; el consumo se prueba llamando a `ProcesadorEventosIntegracion` directamente, sin broker.
-- Pact: no hay; el Pact HTTP hacia ms-pacientes se retiró en P9 con `PacientesApiClient`, porque A4 no permite HTTP entre servicios en ejecución.
+- Pact: no hay. Sin HTTP síncrono entre servicios (A4).
 - Regla de cobertura: K4 (un test por invariante, un test de contrato por evento consumido, outbox e inbox con integración). No hay umbral numérico de cobertura configurado (no verificado).
-- Las pruebas de integración y de contrato no se ejecutaron al escribir este documento: los conteos salen de leer el código.
 
 ## 16. Trazabilidad
 
@@ -544,11 +541,12 @@ Solo las vigentes. No hay entradas de este servicio abiertas en [`INCOHERENCIAS.
 | 8 | **`Paquete.OrdenId` sin FK** y `POST /api/paquetes` no comprueba que la orden exista. | Abierta |
 | 9 | **`GET /api/ordenes` devuelve todas las órdenes** sin paginación. | Abierta |
 | 10 | **`appsettings.json` y el compose traen un `Jwt:Secret` por defecto** (`nurtricenter-secreto-compartido-2026`) sin exigir sobreescribirlo (S6 pide que salga de variables; aquí sale de variables con ese valor de respaldo). | Aceptada para la demo |
+| 11 | **K3 — dependencia muerta:** `MsProduccionAlimentos.ContractTests.csproj` referencia `PactNet` 5.0.0 y ningún test lo usa. | Abierta |
 
 **Contradicciones entre este documento y otros (G3, el código manda):**
 
 - `README.md` del servicio, tabla de migraciones: lista dos (`FechasAuditoria`, `CorteD1YReplicaPlanes`); el código tiene cinco (§14).
-- `ESTADO-IMPLEMENTACION.md` §4.2: fila «Valores por defecto riesgosos» dice que sin réplica usa `ContratoCateringId = Guid.Empty`; el código lanza 409 `CONTRATO_PENDIENTE` desde P7 (solo quedan las coordenadas). La fila «Tests» (81/40/9) está desactualizada frente a §15.
+- `ESTADO-IMPLEMENTACION.md` §4.2: fila «Valores por defecto riesgosos» dice que sin réplica usa `ContratoCateringId = Guid.Empty`; el código lanza 409 `CONTRATO_PENDIENTE` desde P7 (solo quedan las coordenadas). La fila «Tests» cita conteos que este documento no verifica.
 
 ## 20. Fuera de alcance
 

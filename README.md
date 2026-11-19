@@ -160,5 +160,4 @@ dotnet test MsProduccionAlimentos.ContractTests      # un test por evento consum
 ```
 
 Los tests de integración levantan un contenedor `mcr.microsoft.com/mssql/server:2022-latest` y aplican las
-migraciones (nunca SQLite ni base en memoria). El pact HTTP con ms-pacientes se retiró en P9: el servicio no
-llama por HTTP a otros servicios (A4).
+migraciones (nunca SQLite ni base en memoria). El servicio no llama por HTTP a otros servicios (A4).
