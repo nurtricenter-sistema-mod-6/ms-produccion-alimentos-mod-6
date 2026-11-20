@@ -1,7 +1,7 @@
 # ms-produccion-alimentos — Diseño
 
 BC5 Producción de alimentos · .NET 8, EF Core 8, MediatR 12.5.0, SQL Server, RabbitMQ.Client 6.8.1, Consul · puerto host 5234 (contenedor 8080).
-Verificado contra el código en el commit `7ae0173` (rama `feat/plan-adecuacion`). Si este documento y el código se contradicen, manda el código (G3).
+Si este documento y el código se contradicen, manda el código (G3).
 
 ## Índice
 
@@ -27,7 +27,7 @@ Verificado contra el código en el commit `7ae0173` (rama `feat/plan-adecuacion`
 20. [Fuera de alcance](#20-fuera-de-alcance)
 21. [Integración del Módulo 5](#21-integración-del-módulo-5)
 
-Reglas comunes: [`REGLAS-MINIMAS.md`](../../../REGLAS-MINIMAS.md) (códigos A, D, M, S, H, K) y [`CLAUDE.md`](../../../CLAUDE.md) de la raíz. Catálogo de eventos: [`ESTADO-IMPLEMENTACION.md` §5](../../../ESTADO-IMPLEMENTACION.md). Este servicio no tiene `CLAUDE.md` propio: rige el de la raíz.
+Reglas comunes (códigos G, A, D, M, S, H, K) y reglas de trabajo: [`CLAUDE.md`](../CLAUDE.md) de este repositorio. Los contratos de los eventos siguen el catálogo de eventos del sistema (§5).
 
 ---
 
@@ -45,11 +45,11 @@ No decide qué come el paciente (eso es el Plan, BC2), cuándo se entrega (Calen
 
 | Aspecto | Valor | Fuente |
 |---|---|---|
-| Contexto | BC5 Producción de alimentos | `CLAUDE.md` §2 |
+| Contexto | BC5 Producción de alimentos | `CLAUDE.md` |
 | Upstream (eventos que consume con efecto) | ms-catering (BC4), ms-plan-nutricional (BC2), ms-contratos (BC3) | §9 |
 | Downstream | ms-logistica-entrega (BC6) recibe `paquetes.listos`; ms-pacientes (BC1) recibe `orden.cancelada` (solo registra, informativo) | catálogo §5 |
 | Relación de contexto | Conformista con los payloads de catering, plan y contratos; réplicas por event-carried state transfer (sin HTTP en tiempo de ejecución, A4) | §9 |
-| Prefijo del gateway | `/produccion/**` (el gateway quita el prefijo) | `ms-api-gateway/MsApiGateway/appsettings.json` |
+| Prefijo del gateway | `/produccion/**` (el gateway quita el prefijo) | configuración de rutas de ms-api-gateway |
 | Nombre en Consul | `produccion` (`ServiceDiscovery:ServiceId`) | `Api/ServiceDiscovery/ServiceRegistration.cs`, `appsettings.json` |
 | Puerto | host 5234, contenedor 8080 | `docker-compose.yml` |
 | Base de datos | SQL Server propio (`NurTricenterProduccion` en Docker) | `docker-compose.yml` |
@@ -78,20 +78,20 @@ MsProduccionAlimentos.Api             controladores, JWT, middleware de errores,
 | **Corte D-1** | El evento `entregas_del_dia.confirmadas` que catering publica el día anterior; dispara la orden del día. |
 | **Origen** | `MANUAL` (HTTP) o `CORTE` (evento). |
 | **Réplica** | Copia local, armada solo con eventos, de paciente/contrato, dirección del día y plan nutricional. |
-| **PendienteRecetas** | Estado de un paquete del corte sin recetas resueltas (D2). |
+| **PendienteRecetas** | Estado de un paquete del corte sin recetas resueltas. |
 | **Entregar a logística** | Marcar el paquete listo, entregarlo y publicar `paquetes.listos`. |
 
 ## 4. Historias de usuario / casos de uso
 
 | # | Como… | Quiero… | Endpoint / disparador |
 |---|---|---|---|
-| U1 | cocina | que el día antes se genere la orden y un paquete por entrega confirmada | evento `entregas_del_dia.confirmadas` (S11) |
+| U1 | cocina | que el día antes se genere la orden y un paquete por entrega confirmada | evento `entregas_del_dia.confirmadas` |
 | U2 | cocina | crear una orden a mano con sus ítems | `POST /api/ordenes` |
 | U3 | cocina | crear de una vez la orden y los paquetes desde una lista de pedidos | `POST /api/ordenes/desde-pedidos` |
 | U4 | cocina | registrar cuánto se preparó de un ítem | `POST /api/ordenes/{id}/items/{itemId}/preparar` |
 | U5 | cocina | cancelar una orden con motivo y avisar al sistema | `POST /api/ordenes/{id}/cancelar` |
 | U6 | cocina | armar un paquete a mano | `POST /api/paquetes` |
-| U7 | cocina | cargar a mano las recetas de un paquete `PendienteRecetas` | `POST /api/paquetes/{id}/porciones` (D2) |
+| U7 | cocina | cargar a mano las recetas de un paquete `PendienteRecetas` | `POST /api/paquetes/{id}/porciones` |
 | U8 | cocina | envasar una porción | `POST /api/paquetes/{id}/porciones/{porcionId}/envasar` |
 | U9 | cocina | entregar el paquete a logística | `POST /api/paquetes/{id}/entregar` |
 | U10 | repartidor | consultar un paquete | `GET /api/paquetes/{id}` |
@@ -171,14 +171,14 @@ Las invariantes se comprueban dentro del agregado antes de mutar el estado y lan
 | `MOTIVO_CANCELACION_REQUERIDO` | Cancelar exige motivo | caso | `OrdenProduccion.Cancelar` |
 | `PAQUETE_NO_EN_PREPARACION` | Solo se agregan porciones a un paquete `EnPreparacion` o `PendienteRecetas` | caso | `Paquete.AgregarPorcion` |
 | `PORCION_YA_ENVASADA` | Una porción se envasa una vez | caso | `Porcion.Envasar` |
-| `RECETAS_PENDIENTES` | Un paquete `PendienteRecetas` no se marca listo | D2 (S11) | `Paquete.MarcarListo` |
+| `RECETAS_PENDIENTES` | Un paquete `PendienteRecetas` no se marca listo | corte D-1 | `Paquete.MarcarListo` |
 | `PORCIONES_SIN_ENVASAR` | Listo exige todas las porciones envasadas | caso | `Paquete.MarcarListo` |
-| `DIRECCION_PENDIENTE` | No se entrega un paquete sin dirección | D3 (S11) | `Paquete.EntregarALogistica` |
-| `DATOS_PACIENTE_PENDIENTES` | No se entrega un paquete sin nombre o CI | D3 (S11) | `Paquete.EntregarALogistica` |
+| `DIRECCION_PENDIENTE` | No se entrega un paquete sin dirección | corte D-1 | `Paquete.EntregarALogistica` |
+| `DATOS_PACIENTE_PENDIENTES` | No se entrega un paquete sin nombre o CI | corte D-1 | `Paquete.EntregarALogistica` |
 | `PAQUETE_NO_LISTO` | Solo se entrega un paquete `Listo` | caso | `Paquete.EntregarALogistica` |
 | `NOMBRE_PACIENTE_REQUERIDO`, `DIRECCION_ENTREGA_REQUERIDA`, `NUMERO_ID_REQUERIDO` | Etiqueta completa por HTTP; los completados posteriores no aceptan vacíos | caso | `Etiqueta.Crear`, `ConDireccion`, `ConDatosPaciente` |
 | `CONTRATO_PENDIENTE` | Sin contrato en la réplica no se publica `paquetes.listos` (nunca `Guid.Empty`) | D6 | `EntregarALogisticaCommandHandler` (lee la réplica, que no es del agregado) |
-| Un corte por fecha | Índice único filtrado `UX_OrdenesProd_Fecha_Corte` | D5 (S11) | `NurTricenterDbContext`, `EntregasDelDiaConfirmadasManejador`, `ProcesadorEventosIntegracion` |
+| Un corte por fecha | Índice único filtrado `UX_OrdenesProd_Fecha_Corte` | corte D-1 | `NurTricenterDbContext`, `EntregasDelDiaConfirmadasManejador`, `ProcesadorEventosIntegracion` |
 
 Las reglas de negocio de este BC (D4) no se duplican en otros servicios; las del paciente, el plan o el calendario viven en sus dueños.
 
@@ -223,40 +223,40 @@ stateDiagram-v2
 
 ## 9. Integración con otros contextos
 
-Catálogo completo y campos: [`ESTADO-IMPLEMENTACION.md` §5](../../../ESTADO-IMPLEMENTACION.md). Aquí solo lo que hace este servicio.
+Catálogo completo y campos: catálogo de eventos del sistema (§5). Aquí solo lo que hace este servicio.
 
-**Publica** (camelCase, `JsonEventos.Opciones`, enums como texto; el instante lo toma el `TimeProvider` en UTC; `OrdenCancelada.FechaCancelacion` también: `CancelarOrdenCommandHandler` lo pasa a `OrdenProduccion.Cancelar`, INC-19):
+**Publica** (camelCase, `JsonEventos.Opciones`, enums como texto; el instante lo toma el `TimeProvider` en UTC; `OrdenCancelada.FechaCancelacion` también: `CancelarOrdenCommandHandler` lo pasa a `OrdenProduccion.Cancelar`, D7):
 
 | Routing key | Quién lo arma | Notas |
 |---|---|---|
-| `paquetes.listos` | `EntregarALogisticaCommandHandler` | Un paquete por evento. `contratoCateringId` sale de la réplica `PacienteCatering`; sin contrato, 409 `CONTRATO_PENDIENTE` y no se publica. Dirección: la del día (réplica) → la del calendario (réplica) → la de la etiqueta. Zona vacía ⇒ `"Sin zona"`; ciudad fija `Santa Cruz de la Sierra`; sin coordenadas ⇒ por defecto `(-17.7833, -63.1821)` (excepción D6, LOG-INC-4, ver §19). Código QR `NUR-{paqueteId:N}`. |
+| `paquetes.listos` | `EntregarALogisticaCommandHandler` | Un paquete por evento. `contratoCateringId` sale de la réplica `PacienteCatering`; sin contrato, 409 `CONTRATO_PENDIENTE` y no se publica. Dirección: la del día (réplica) → la del calendario (réplica) → la de la etiqueta. Zona vacía ⇒ `"Sin zona"`; ciudad fija `Santa Cruz de la Sierra`; sin coordenadas ⇒ por defecto `(-17.7833, -63.1821)`. Coordenadas, zona y ciudad por defecto son la excepción vigente de D6 y K2 (§19, puntos 1 y 2). Código QR `NUR-{paqueteId:N}`. |
 | `orden.cancelada` | `CancelarOrdenCommandHandler` | `ordenId`, `motivo`, `fechaCancelacion`. Informativo (M8). |
 
 **Consume** (un manejador por routing key, `IManejadorEventoIntegracion`; los payloads se leen con `PayloadJson`, tolerante a snake_case y camelCase, M7):
 
 | Routing key | Manejador | Efecto |
 |---|---|---|
-| `entregas_del_dia.confirmadas` | `EntregasDelDiaConfirmadasManejador` | Corte D-1 (S11): ver abajo. |
+| `entregas_del_dia.confirmadas` | `EntregasDelDiaConfirmadasManejador` | Corte D-1: ver abajo. |
 | `plan_nutricional.actualizado` | `PlanNutricionalActualizadoManejador` | Reemplaza la foto completa de la réplica del plan (`ReplicaPlanesStore.ReemplazarPlanAsync`: borra días y recetas anteriores, inserta los nuevos). No reescribe órdenes ya generadas. Una cantidad de receta ≤ 0 o ilegible viola el contrato. |
 | `servicio.contratado` | `ServicioContratadoManejador` | Si `tipoServicio` es `CATERING`, guarda contrato, nombre y CI en `PacienteCatering`; otro tipo se ignora. |
 | `calendario.creado` | `CalendarioCreadoManejador` | Guarda la dirección por defecto; con `direccion_pendiente: true` la deja vacía (el texto «Por definir» no se toma como dirección); un `contrato_id` `null` no borra el que ya está. |
 | `direccion_entrega.cambiada` | `DireccionEntregaCambiadaManejador` | Guarda la dirección del día y resuelve `DireccionPendiente` de los paquetes de ese paciente y fecha. |
-| `contrato.anulado` | `ContratoAnuladoManejador` (S22) | Si la réplica existe y tiene ese contrato, borra contrato, nombre y CI (conserva la dirección); si no, no hace nada (idempotente). |
+| `contrato.anulado` | `ContratoAnuladoManejador` (saga de contratación, catálogo de eventos §5.1) | Si la réplica existe y tiene ese contrato, borra contrato, nombre y CI (conserva la dirección); si no, no hace nada (idempotente). |
 | `paciente.registrado`, `dia_sin_entrega.marcado`, `calendario.cancelado`, `calendario.completado` | `BitacoraEventoManejador` | Solo log; el payload queda en el inbox (M8: informativos para este servicio). |
 
 **Corte D-1 (`entregas_del_dia.confirmadas`)**, en un único `SaveChanges` junto con el inbox (M5):
 
 | Decisión | Comportamiento |
 |---|---|
-| D5 — un corte por fecha | Si ya existe una orden `CORTE` de esa fecha, el evento se ignora y se confirma. Si dos llegan a la vez, la violación del índice `UX_OrdenesProd_Fecha_Corte` se detecta por su nombre y solo se registra el inbox. |
+| Un corte por fecha | Si ya existe una orden `CORTE` de esa fecha, el evento se ignora y se confirma. Si dos llegan a la vez, la violación del índice `UX_OrdenesProd_Fecha_Corte` se detecta por su nombre y solo se registra el inbox. |
 | Contrato | `contrato_id` de cada entrega se guarda en la réplica (un `null` no borra el existente). |
-| D2 — recetas | El día del plan se busca por `fecha_entrega` y, si el plan no trae fechas, por `numero_dia`. Con día y recetas: paquete `EnPreparacion` con una porción por receta (cantidad del plan) y un ítem de la orden por receta con el total de porciones. Sin `plan_nutricional_id`, sin réplica del día o sin recetas: paquete `PendienteRecetas` sin porciones. |
-| D3 — pendientes | Dirección `null` si `direccion_pendiente` o no viene calle; nombre y CI salen de la réplica y quedan `null` si no hay `servicio.contratado`. El paquete se produce igual; `entregar` responde 409 hasta resolverlo. |
+| Recetas | El día del plan se busca por `fecha_entrega` y, si el plan no trae fechas, por `numero_dia`. Con día y recetas: paquete `EnPreparacion` con una porción por receta (cantidad del plan) y un ítem de la orden por receta con el total de porciones. Sin `plan_nutricional_id`, sin réplica del día o sin recetas: paquete `PendienteRecetas` sin porciones. |
+| Datos pendientes | Dirección `null` si `direccion_pendiente` o no viene calle; nombre y CI salen de la réplica y quedan `null` si no hay `servicio.contratado`. El paquete se produce igual; `entregar` responde 409 hasta resolverlo. |
 | Dirección del día | La dirección con coordenadas de cada entrega se guarda en `DireccionEntregaDia` (una vez por paciente en el evento). |
 | Contrato violado | Corte sin `entregas`, fecha ilegible, ids vacíos o campos obligatorios ausentes ⇒ `FormatException` ⇒ DLQ. |
 | Orden | `OrdenProduccion.CrearDesdeCorte(fecha)`: lote `CORTE-yyyyMMdd`, `EncargadoCocinaId = null`. |
 
-**Lectura de decimales (T30).** Un número JSON se lee tal cual; un texto (por ejemplo `"1.50"`, como lo publica ms-plan-nutricional) se lee con cultura invariante, con signo, espacios y punto decimal, **sin separador de miles** (`NumberStyles.Number & ~AllowThousands`). `"1,50"` o `"1,500.00"` no son un número: `FormatException` ⇒ DLQ. Vale para `cantidad` del plan, `latitud` y `longitud`. Fechas: `yyyy-MM-dd` con `TryParseExact`; nunca `Parse`.
+**Lectura de decimales.** Un número JSON se lee tal cual; un texto (por ejemplo `"1.50"`, como lo publica ms-plan-nutricional) se lee con cultura invariante, con signo, espacios y punto decimal, **sin separador de miles** (`NumberStyles.Number & ~AllowThousands`). `"1,50"` o `"1,500.00"` no son un número: `FormatException` ⇒ DLQ. Vale para `cantidad` del plan, `latitud` y `longitud`. Fechas: `yyyy-MM-dd` con `TryParseExact`; nunca `Parse`.
 
 **HTTP síncrono.** Ninguno: sin HTTP síncrono entre servicios (A4).
 
@@ -279,7 +279,7 @@ MediatR 12.5.0 registrado desde los ensamblados de Application e Infrastructure 
 
 `GenerarOrdenDesdePedidos` suma las cantidades de cada receta en los ítems de una sola orden (lote `LOTE-yyyyMMdd-XXXXXXXX`) y arma un paquete por pedido con una porción por receta.
 
-**Consultas** (el record vive en `Application/Queries/`, el handler en `Infrastructure/Queries/`: A2, S9; `AsNoTracking`):
+**Consultas** (el record vive en `Application/Queries/`, el handler en `Infrastructure/Queries/`: A2; `AsNoTracking`):
 
 | Query | Handler | DTO |
 |---|---|---|
@@ -290,13 +290,13 @@ MediatR 12.5.0 registrado desde los ensamblados de Application e Infrastructure 
 - `OrdenDto` expone `items[{ id, recetaId, cantidadRequerida, cantidadPreparada }]`, `totalItems`, `itemsCompletos`, `fecha`, `estado`, `loteProduccion` y las fechas de auditoría.
 - `PaqueteDto` expone `porciones[{ id, recetaId, cantidad, estaEnvasada }]`, `totalPorciones`, `nombrePaciente`, `direccionPendiente`, `datosPacientePendientes`, `estado` y las fechas de auditoría. No devuelve la dirección ni el número de identificación.
 - Las proyecciones (`Infrastructure/Queries/Proyecciones.cs`) traducen a SQL y convierten a DTO en memoria; las fechas de auditoría salen en UTC-4 vía `ZonaNegocio.EnZona`.
-- Un id inexistente: el controlador lanza `ErroresProduccion.*NoEncontrada` (400, S27).
+- Un id inexistente: el controlador lanza `ErroresProduccion.*NoEncontrada` (400, D2).
 
 ## 11. API REST
 
 Autenticación: JWT con `FallbackPolicy` autenticada (S2, S8); solo `/health` es anónimo. El rol viaja en el claim `rol`. Un token con **varios** `rol` pierde todos (`OnTokenValidated`) y todo endpoint con roles responde 403. Los roles son `admin`, `cocina`, `repartidor` (`Api/Seguridad/Roles.cs`); el rol `paciente` no accede a ningún endpoint de este servicio (S4 no aplica: ningún recurso se consulta por pertenencia al paciente).
 
-Todo éxito es **200 con cuerpo JSON en camelCase** (A5, S27): nunca 201 ni 204. Cada escritura devuelve el recurso como lo devuelve su GET. Las rutas **no** llevan restricción `:guid`: un id mal formado llega al model binding y responde 400 `ID_INVALIDO` con el nombre del parámetro.
+Todo éxito es **200 con cuerpo JSON en camelCase** (A5): nunca 201 ni 204. Cada escritura devuelve el recurso como lo devuelve su GET. Las rutas **no** llevan restricción `:guid`: un id mal formado llega al model binding y responde 400 `ID_INVALIDO` con el nombre del parámetro.
 
 | Método | Ruta | Roles | Cuerpo de éxito | Errores propios |
 |---|---|---|---|---|
@@ -375,7 +375,7 @@ sequenceDiagram
 
 ## 13. Catálogo de errores
 
-Todo error responde `{ "codigo": "...", "mensaje": "..." }`. Los genéricos son los de [`REGLAS-MINIMAS.md` §2.2](../../../REGLAS-MINIMAS.md) y viven en `Api/Middleware/ErroresGenericos.cs`; nunca llevan el texto de una excepción. `ExceptionHandlingMiddleware` es el único lugar donde una excepción se vuelve HTTP: `DomainException` Validación ⇒ 400, Conflicto ⇒ 409, NoEncontrado ⇒ **400** (S27); `ArgumentException`/`FormatException` ⇒ 400 `VALOR_INVALIDO`; `DbUpdateConcurrencyException` ⇒ 409; índice único o FK ⇒ 409 `CONFLICTO_DE_DATOS`; truncamiento o desbordamiento ⇒ 400 `DATO_FUERA_DE_RANGO`; base o broker inalcanzable ⇒ 503; el resto ⇒ 500 `ERROR_INTERNO`.
+Todo error responde `{ "codigo": "...", "mensaje": "..." }`. Los genéricos son los del catálogo común D2.1 (`CLAUDE.md`) y viven en `Api/Middleware/ErroresGenericos.cs`; nunca llevan el texto de una excepción. `ExceptionHandlingMiddleware` es el único lugar donde una excepción se vuelve HTTP: `DomainException` Validación ⇒ 400, Conflicto ⇒ 409, NoEncontrado ⇒ **400** (D2); `ArgumentException`/`FormatException` ⇒ 400 `VALOR_INVALIDO`; `DbUpdateConcurrencyException` ⇒ 409; índice único o FK ⇒ 409 `CONFLICTO_DE_DATOS`; truncamiento o desbordamiento ⇒ 400 `DATO_FUERA_DE_RANGO`; base o broker inalcanzable ⇒ 503; el resto ⇒ 500 `ERROR_INTERNO`.
 
 **Propios** (`Domain/Errores/ErroresProduccion.cs`):
 
@@ -424,7 +424,7 @@ SQL Server vía EF Core 8 (`NurTricenterDbContext`, reintentos de conexión: 10 
 | `DiasPlanReplica` | `Id`, FK `PlanId` (cascada) | Número de día, fecha opcional (índice `PlanId`+`Fecha`) |
 | `RecetasDiaPlanReplica` | `Id`, FK `DiaId` (cascada) | Tipo de comida, receta, nombre, `Cantidad` decimal(10,2), unidad |
 
-**Fechas de auditoría (S21, S23).** `OrdenProduccion`, `ItemOrden`, `Paquete` y `Porcion` tienen `FechaCreacion` y `FechaModificacion` como propiedades sombra `datetimeoffset` (`Persistence/Auditoria.cs`). Las fija `NurTricenterDbContext.SaveChanges*` con el `TimeProvider` inyectado, convertido a `America/La_Paz`; nunca el handler. Un cambio en un ítem, una porción o la etiqueta marca también la modificación de su raíz. Los DTO las devuelven en UTC-4 (`-04:00`). Las réplicas, el outbox y el inbox no llevan estas fechas (guardan `OcurridoEn`/`RecibidoEn` en UTC).
+**Fechas de auditoría (D7, D8).** `OrdenProduccion`, `ItemOrden`, `Paquete` y `Porcion` tienen `FechaCreacion` y `FechaModificacion` como propiedades sombra `datetimeoffset` (`Persistence/Auditoria.cs`). Las fija `NurTricenterDbContext.SaveChanges*` con el `TimeProvider` inyectado, convertido a `America/La_Paz`; nunca el handler. Un cambio en un ítem, una porción o la etiqueta marca también la modificación de su raíz. Los DTO las devuelven en UTC-4 (`-04:00`). Las réplicas, el outbox y el inbox no llevan estas fechas (guardan `OcurridoEn`/`RecibidoEn` en UTC).
 
 **Migraciones** (`Infrastructure/Migrations/`):
 
@@ -444,14 +444,14 @@ SQL Server vía EF Core 8 (`NurTricenterDbContext`, reintentos de conexión: 10 
 |---|---|---|
 | Unitarias | `MsProduccionAlimentos.Tests` | Dominio (agregados, `Etiqueta`, ids vacíos, corte), handlers de Application con dobles, arquitectura de capas (`CapasTests`) |
 | Integración | `MsProduccionAlimentos.IntegrationTests` | API real con `WebApplicationFactory` y SQL Server 2022 en Testcontainers: respuestas 200, errores, roles, health, auditoría, corte D-1 con inbox (`CorteIntegrationTests`), outbox de `orden.cancelada` (`OutboxIntegrationTests`) |
-| Contrato | `MsProduccionAlimentos.ContractTests` | `EventosConsumidosContractTests`: tests xUnit (sin Pact) que pasan a cada manejador el payload con la forma que publica el productor, al menos uno por evento consumido con efecto. `EventosPublicadosContractTests`: serializa `paquetes.listos` y `orden.cancelada` con `JsonEventos.Opciones`, como el outbox, y compara los campos con el catálogo §5 y el payload que documenta logística (INC-26) |
+| Contrato | `MsProduccionAlimentos.ContractTests` | `EventosConsumidosContractTests`: tests xUnit (sin Pact) que pasan a cada manejador el payload con la forma que publica el productor, al menos uno por evento consumido con efecto. `EventosPublicadosContractTests`: serializa `paquetes.listos` y `orden.cancelada` con `JsonEventos.Opciones`, como el outbox, y compara los campos con el catálogo de eventos §5 y el payload que documenta logística |
 
-Cómo correrlas (desde `katering/ms-produccion-alimentos`):
+Cómo correrlas (desde la raíz del repositorio):
 
 ```
 dotnet test MsProduccionAlimentos.Tests              # unitarias
 dotnet test MsProduccionAlimentos.IntegrationTests   # necesita Docker (Testcontainers)
-dotnet test MsProduccionAlimentos.ContractTests      # contrato de los eventos consumidos
+dotnet test MsProduccionAlimentos.ContractTests      # contrato de los eventos consumidos y publicados
 ```
 
 - Stack: xUnit, Moq, Testcontainers.MsSql 4.15.0, `Microsoft.AspNetCore.Mvc.Testing`. Sin FluentAssertions. `MsProduccionAlimentos.ContractTests.csproj` referencia PactNet 5.0.0, pero ningún test lo usa (§19, punto 11).
@@ -463,23 +463,23 @@ dotnet test MsProduccionAlimentos.ContractTests      # contrato de los eventos c
 
 | Regla | Código | Test |
 |---|---|---|
-| Corte D-1 genera orden y paquetes (S11) | `EntregasDelDiaConfirmadasManejador.cs` | `Corte_ConPlanReplicado_GeneraOrdenCorteConItemsYPorcionesDelPlan` (integración), `EntregasDelDiaConfirmadas_PayloadDeCatering_GeneraOrdenDeCorte` (contrato), `CorteHandlersTests.cs` |
-| D2 — sin recetas, `PendienteRecetas` | `Paquete.ArmarPendienteRecetas`, `MarcarListo` | `ArmarPendienteRecetas_CreaPaqueteSinPorcionesEnEstadoPendienteRecetas`, `MarcarListo_PaquetePendienteRecetas_LanzaRecetasPendientes`, `AgregarPorcion_PaquetePendienteRecetasDelCorte_Retorna200YQuedaEnPreparacion` |
-| D3 — dirección o datos pendientes | `Etiqueta.cs`, `Paquete.EntregarALogistica`, `DireccionEntregaCambiadaManejador.cs` | `CorteDomainTests.cs`, `DireccionCambiada_PaqueteConDireccionPendiente_LaResuelve` |
-| D5 — un corte por fecha | `NurTricenterDbContext` (índice), `ProcesadorEventosIntegracion.EsCorteDuplicado` | `Corte_MismoMensajeReentregado_NoDuplicaLaOrden`, `Corte_OtroMensajeDeLaMismaFecha_NoDuplicaLaOrdenYSeConfirma`, `IndiceUnico_DosOrdenesDeCorteMismaFecha_LoRechazaConSuNombre` |
+| Corte D-1 genera orden y paquetes | `EntregasDelDiaConfirmadasManejador.cs` | `Corte_ConPlanReplicado_GeneraOrdenCorteConItemsYPorcionesDelPlan` (integración), `EntregasDelDiaConfirmadas_PayloadDeCatering_GeneraOrdenDeCorte` (contrato), `CorteHandlersTests.cs` |
+| Corte sin recetas ⇒ `PendienteRecetas` | `Paquete.ArmarPendienteRecetas`, `MarcarListo` | `ArmarPendienteRecetas_CreaPaqueteSinPorcionesEnEstadoPendienteRecetas`, `MarcarListo_PaquetePendienteRecetas_LanzaRecetasPendientes`, `AgregarPorcion_PaquetePendienteRecetasDelCorte_Retorna200YQuedaEnPreparacion` |
+| Dirección o datos pendientes | `Etiqueta.cs`, `Paquete.EntregarALogistica`, `DireccionEntregaCambiadaManejador.cs` | `CorteDomainTests.cs`, `DireccionCambiada_PaqueteConDireccionPendiente_LaResuelve` |
+| Un corte por fecha | `NurTricenterDbContext` (índice), `ProcesadorEventosIntegracion.EsCorteDuplicado` | `Corte_MismoMensajeReentregado_NoDuplicaLaOrden`, `Corte_OtroMensajeDeLaMismaFecha_NoDuplicaLaOrdenYSeConfirma`, `IndiceUnico_DosOrdenesDeCorteMismaFecha_LoRechazaConSuNombre` |
 | D6 — contrato real en `paquetes.listos` | `EntregarALogisticaCommandHandler.cs` | `Handle_SinContratoEnLaReplica_LanzaContratoPendienteYNoPublica`, `Handle_PaqueteListoConContratoEnLaReplica_PublicaPaquetesListosConEseContrato` |
-| S22 — `contrato.anulado` | `ContratoAnuladoManejador.cs` | `ContratoAnulado_ConReplicaDelContrato_BorraContratoYDatosDelContrato`, `ContratoAnulado_DeOtroContrato_NoCambiaLaReplica`, `ContratoAnulado_PayloadDeContratos_BorraLaReplicaDelContrato` |
+| Saga de contratación — `contrato.anulado` | `ContratoAnuladoManejador.cs` | `ContratoAnulado_ConReplicaDelContrato_BorraContratoYDatosDelContrato`, `ContratoAnulado_DeOtroContrato_NoCambiaLaReplica`, `ContratoAnulado_PayloadDeContratos_BorraLaReplicaDelContrato` |
 | Réplica del plan, foto completa | `PlanNutricionalActualizadoManejador.cs`, `ReplicaPlanesStore.cs` | `PlanActualizado_DosVeces_ReemplazaLaFotoCompleta` |
-| T30 — decimal sin separador de miles | `PayloadJson.Decimal` | `PlanNutricionalActualizado_CantidadConSeparadorDeMiles_IncumpleElContrato` |
+| M7 — decimal sin separador de miles | `PayloadJson.Decimal` | `PlanNutricionalActualizado_CantidadConSeparadorDeMiles_IncumpleElContrato` |
 | M3 — contrato violado a la DLQ | `ProcesadorEventosIntegracion.cs` | `Corte_SinEntregas_VaALaDlqSinEfecto`, `Corte_FechaIlegible_VaALaDlqSinEfecto` |
 | M4 — outbox | `EfOutboxWriter.cs`, `CancelarOrdenCommandHandler.cs`, `EntregarALogisticaCommandHandler.cs` | `CancelarOrdenCommandHandlerTests.cs`, `EntregarALogisticaCommandHandlerTests.cs` (encolan en el outbox); `OutboxIntegrationTests.cs` (integración contra SQL Server: `CancelarOrden_GuardaLaOrdenCanceladaYUnaFilaPendienteDeOrdenCanceladaEnElOutbox`, `CancelarOrden_SinMotivo_Retorna400YNoEscribeEnElOutbox`). No hay test que publique a un broker real: el relay queda apagado en los tests |
 | M5 — inbox atómico | `ProcesadorEventosIntegracion.cs` | `Corte_MismoMensajeReentregado_NoDuplicaLaOrden` |
 | A2 — capas | `Infrastructure/Queries/` | `CapasTests.cs` |
-| A5/S27 — 200 con recurso | Controladores | `RespuestasIntegrationTests.cs` |
-| D2/S19 — errores y sin 500 | `ExceptionHandlingMiddleware.cs`, `ErroresGenericos.cs` | `ErroresHttpIntegrationTests.cs`, `MiddlewareDeErroresTests.cs` |
+| A5 — 200 con recurso | Controladores | `RespuestasIntegrationTests.cs` |
+| D2, D2.1 — errores y sin 500 | `ExceptionHandlingMiddleware.cs`, `ErroresGenericos.cs` | `ErroresHttpIntegrationTests.cs`, `MiddlewareDeErroresTests.cs` |
 | S3/S8 — roles y varios `rol` ⇒ 403 | `Roles.cs`, `Program.cs` | `RolesIntegrationTests.cs` (`ListarOrdenes_TokenConVariosRoles_Retorna403`, `ObtenerPaquete_RolRepartidor_Retorna200`) |
 | H2 — `/health` | `Salud/*`, `RespuestaSalud.cs` | `HealthIntegrationTests.cs` |
-| S21/S23 — auditoría en `-04:00` | `Auditoria.cs`, `ZonaNegocio.cs` | `FechasAuditoriaIntegrationTests.cs` |
+| D7, D8 — auditoría en `-04:00` | `Auditoria.cs`, `ZonaNegocio.cs` | `FechasAuditoriaIntegrationTests.cs` |
 
 ## 17. Guía de ejecución
 
@@ -496,57 +496,51 @@ dotnet test MsProduccionAlimentos.ContractTests      # contrato de los eventos c
 
 Falta `Jwt:Secret` ⇒ el servicio no arranca.
 
-**Con Docker.** Primero la infraestructura común (Consul, RabbitMQ, gateway, red `nurtricenter_net`) y luego el servicio:
+**Con Docker.** Primero la infraestructura común que levanta el repositorio ms-api-gateway (Consul, RabbitMQ, gateway y la red `nurtricenter_net`); después, desde la raíz de este repositorio:
 
 ```
-cd ms-api-gateway && docker compose up -d --build
-cd ../katering/ms-produccion-alimentos && docker compose up -d --build
+docker compose up -d --build
 ```
 
-`docker-compose.yml` levanta `produccion_db` (SQL Server 2022, puerto host 1434, volumen `produccion_sqlserver_data`) y `produccion_api` (puerto 5234). El sistema completo sale de `ms-api-gateway/docker-compose.sistema.yml`.
+`docker-compose.yml` levanta `produccion_db` (SQL Server 2022, puerto host 1434, volumen `produccion_sqlserver_data`) y `produccion_api` (puerto 5234). El sistema completo sale del `docker-compose.sistema.yml` del gateway.
 
 **Local.** `dotnet run --project MsProduccionAlimentos.Api` (perfil `http://localhost:5234`). `appsettings.json` apunta a LocalDB (`NurTricenter`), RabbitMQ y Consul en `localhost`. Las migraciones se aplican solas al arrancar; para generarlas: `dotnet ef migrations add <Nombre> -p MsProduccionAlimentos.Infrastructure -s MsProduccionAlimentos.Api`.
 
-**Tokens.** El servicio no emite tokens: `POST /auth/login` del gateway. Prueba end-to-end del sistema: `powershell -File ms-api-gateway/pruebas/flujo-e2e.ps1`; colección: `ms-api-gateway/pruebas/postman/NUR-TRICENTER-Defensa.postman_collection.json`.
+**Tokens.** El servicio no emite tokens: `POST /auth/login` del gateway. La prueba end-to-end del sistema (`pruebas/flujo-e2e.ps1`) y la colección Postman `NUR-TRICENTER-Defensa` viven en el repositorio del gateway.
 
 ## 18. Decisiones de diseño
 
 | Decisión | Motivo |
 |---|---|
-| Consultas en `Infrastructure/Queries/`, solo el record en Application | Application no usa el ORM (A2, S9); `CapasTests` lo vigila |
+| Consultas en `Infrastructure/Queries/`, solo el record en Application | Application no usa el ORM (A2); `CapasTests` lo vigila |
 | Un único `SaveChanges` para orden, paquetes, réplica e inbox en el corte | El inbox exige que el efecto sea atómico (M5); excepción justificada a «un agregado por transacción», igual que `desde-pedidos` |
 | Nunca inventar un dato faltante: `Etiqueta` con `null`, `EncargadoCocinaId` nulo, 409 `CONTRATO_PENDIENTE` | D6; logística rechaza `Guid.Empty` |
-| La comida se produce aunque falte la dirección o el nombre; solo se frena la **entrega** | D3: el paciente no pierde producción por un dato tardío |
-| Cocina carga a mano las recetas de un paquete `PendienteRecetas` y la orden no cambia | D2 (decisión del usuario, L34 del plan) |
+| La comida se produce aunque falte la dirección o el nombre; solo se frena la **entrega** | El paciente no pierde producción por un dato tardío |
+| Cocina carga a mano las recetas de un paquete `PendienteRecetas` y la orden no cambia | Decisión del usuario |
 | La réplica del plan se reemplaza completa en cada evento y no reescribe órdenes ya generadas | Event-carried state transfer; evita reconciliar diferencias |
 | `EntregarALogistica` completa nombre, CI y dirección desde la réplica antes de validar | Un `servicio.contratado` o `direccion_entrega.cambiada` tardío no obliga a repetir el corte |
 | `entregar` marca el paquete listo en la misma llamada | Un solo paso de cocina; `Listo` no queda como estado estable por HTTP |
 | Orden manual y orden de corte conviven en la misma fecha; el índice único solo cubre `CORTE` | Filtro `[Origen] = 'CORTE'` |
-| Un token con varios `rol` no tiene ninguno | Igual que el gateway (S8, L50) |
+| Un token con varios `rol` no tiene ninguno | Igual que el gateway (S8) |
 | Relay con lote de 20 y corte del lote ante el primer fallo | Conserva el orden de publicación |
 
 ## 19. Desviaciones conocidas
 
-Solo las vigentes (la numeración se conserva; la fila 5, K4 en eventos publicados, se cerró con INC-26). No hay entradas de este servicio abiertas en [`INCOHERENCIAS.md`](../../../INCOHERENCIAS.md).
+Solo las vigentes.
 
 | # | Desviación | Estado |
 |---|---|---|
-| 1 | **Coordenadas por defecto** `(-17.7833, -63.1821)` en `paquetes.listos` cuando la réplica no trae latitud y longitud (excepción documentada de D6). | Aceptada: LOG-INC-4 en `INCOHERENCIAS.md` (opción C, decisión del usuario, P7), hasta que catering geolocalice |
-| 7 | **Zona y ciudad por defecto** en `paquetes.listos`: `"Sin zona"` cuando la entrega no trae zona y la ciudad fija `"Santa Cruz de la Sierra"`, como constantes de `EntregarALogisticaCommandHandler` (excepción documentada de D6 y K2). | Aceptada: INC-29 (opción B, decisión del usuario), con la misma vigencia que la fila 1 |
-| 2 | **`OrdenProduccion.Completar()` no tiene comando ni endpoint**, y `EstadoOrden.EnPreparacion` no se asigna nunca: una orden solo pasa de `Pendiente` a `Cancelada` por HTTP. | Abierta; el dominio y su test existen. Falta decidir quién completa la orden (no es una contradicción entre documentos: es una brecha del flujo) |
-| 3 | **`Cancelar` no tiene guarda de estado `Cancelada`**: cancelar dos veces publica dos `orden.cancelada`. `MarcarItemPreparado` tampoco valida el estado de la orden. | Observado en el código; sin test que lo fije |
-| 4 | **Cancelar una orden no cancela sus paquetes**; el servicio no consume `contrato.cancelado` ni `calendario.cancelado` (catálogo §4.2). | Abierta |
-| 6 | **S21:** `ZonaNegocio.Hoy(TimeProvider)` existe pero ninguna lógica lo usa (el servicio no calcula «hoy»). La fecha de `OrdenCancelada` ya sale del reloj inyectable (INC-19). | Abierta, impacto bajo |
+| 1 | **Coordenadas por defecto** `(-17.7833, -63.1821)` en `paquetes.listos` cuando la réplica no trae latitud y longitud (excepción documentada de D6). | Aceptada (decisión del usuario) hasta que catering geolocalice |
+| 2 | **Zona y ciudad por defecto** en `paquetes.listos`: `"Sin zona"` cuando la entrega no trae zona y la ciudad fija `"Santa Cruz de la Sierra"`, como constantes de `EntregarALogisticaCommandHandler` (excepción documentada de D6 y K2). | Aceptada (decisión del usuario), con la misma vigencia que la fila 1 |
+| 3 | **`OrdenProduccion.Completar()` no tiene comando ni endpoint**, y `EstadoOrden.EnPreparacion` no se asigna nunca: una orden solo pasa de `Pendiente` a `Cancelada` por HTTP. | Abierta; el dominio y su test existen. Falta decidir quién completa la orden (no es una contradicción entre documentos: es una brecha del flujo) |
+| 4 | **`Cancelar` no tiene guarda de estado `Cancelada`**: cancelar dos veces publica dos `orden.cancelada`. `MarcarItemPreparado` tampoco valida el estado de la orden. | Observado en el código; sin test que lo fije |
+| 5 | **Cancelar una orden no cancela sus paquetes**; el servicio no consume `contrato.cancelado` ni `calendario.cancelado` (catálogo §4.2). | Abierta |
+| 6 | **D7:** `ZonaNegocio.Hoy(TimeProvider)` existe pero ninguna lógica lo usa (el servicio no calcula «hoy»). La fecha de `OrdenCancelada` sale del reloj inyectable. | Abierta, impacto bajo |
 | 7 | **Sin control de concurrencia optimista** en los agregados (§14). | Abierta |
 | 8 | **`Paquete.OrdenId` sin FK** y `POST /api/paquetes` no comprueba que la orden exista. | Abierta |
 | 9 | **`GET /api/ordenes` devuelve todas las órdenes** sin paginación. | Abierta |
 | 10 | **`appsettings.json` y el compose traen un `Jwt:Secret` por defecto** (`nurtricenter-secreto-compartido-2026`) sin exigir sobreescribirlo (S6 pide que salga de variables; aquí sale de variables con ese valor de respaldo). | Aceptada para la demo |
 | 11 | **K3 — dependencia muerta:** `MsProduccionAlimentos.ContractTests.csproj` referencia `PactNet` 5.0.0 y ningún test lo usa. | Abierta |
-
-**Contradicciones entre este documento y otros (G3, el código manda):**
-
-- `README.md` del servicio, tabla de migraciones: lista dos (`FechasAuditoria`, `CorteD1YReplicaPlanes`); el código tiene cinco (§14).
-- `ESTADO-IMPLEMENTACION.md` §4.2: la fila «Tests» cita conteos que este documento no verifica.
 
 ## 20. Fuera de alcance
 
@@ -556,7 +550,7 @@ Solo las vigentes (la numeración se conserva; la fila 5, K4 en eventos publicad
 - Contratos y facturación: BC3.
 - Rutas, repartidores y evidencias de entrega: BC6.
 - Inventario de ingredientes, costos y trazabilidad de lotes: el caso de estudio y este servicio no los modelan.
-- Reacción a `contrato.cancelado` y `calendario.cancelado` (§19, punto 4).
+- Reacción a `contrato.cancelado` y `calendario.cancelado` (§19, punto 5).
 
 ## 21. Integración del Módulo 5
 
@@ -573,5 +567,6 @@ Solo las vigentes (la numeración se conserva; la fila 5, K4 en eventos publicad
 | JWT | El servicio revalida el token del gateway (`Jwt:Secret`, `Issuer`, `Audience`, 30 s de tolerancia, `RoleClaimType = rol`); `FallbackPolicy` autenticada; roles por endpoint | S2, S3, S6, S8 |
 | Consul | `ServiceRegistration` se registra al arrancar con nombre `produccion`, health check HTTP a `/health` cada 10 s y baja tras 1 min crítico; se da de baja al apagar | H1 |
 | `/health` | Base de datos y broker; 503 si alguno falla | H2 |
-| Reloj y zona | `TimeProvider` inyectable; `ZonaNegocio` convierte a `America/La_Paz` (con respaldo de UTC-4 fijo si no hay base IANA); las fechas de auditoría salen con `-04:00`. No hay lógica que lea «hoy» (§19, punto 6) | S21, S23 |
-| Errores y respuestas | `{codigo, mensaje}`, 200 con recurso, 400 para no encontrado, camelCase | D2, D2.1, A5, S19, S27 |
+| Reloj y zona | `TimeProvider` inyectable; `ZonaNegocio` convierte a `America/La_Paz` (con respaldo de UTC-4 fijo si no hay base IANA); las fechas de auditoría salen con `-04:00`. No hay lógica que lea «hoy» (§19, punto 6) | D7, D8 |
+| Errores y respuestas | `{codigo, mensaje}`, 200 con recurso, 400 para no encontrado, camelCase | D2, D2.1, A5 |
+| Datos faltantes | Nunca `Guid.Empty` ni un texto inventado: dato pendiente o 409. Excepción vigente: coordenadas, zona `"Sin zona"` y ciudad `"Santa Cruz de la Sierra"` por defecto en `paquetes.listos`, hasta que catering geolocalice (§19, puntos 1 y 2) | D6, K2 |

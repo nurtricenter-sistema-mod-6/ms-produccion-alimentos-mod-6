@@ -14,8 +14,8 @@ namespace MsProduccionAlimentos.Api.Controllers;
 
 [ApiController]
 [Route("api/paquetes")]
-// Los roles van por acción: GET /{id} también lo usa el repartidor (D8).
-// A5 (S27): toda escritura responde 200 con el paquete tal como lo devuelve su GET.
+// Los roles van por acción: GET /{id} también lo usa el repartidor.
+// A5: toda escritura responde 200 con el paquete tal como lo devuelve su GET.
 public class PaquetesController : ControllerBase
 {
     private readonly IMediator _mediator;

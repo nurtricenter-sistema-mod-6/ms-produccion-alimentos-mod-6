@@ -8,7 +8,7 @@ using Xunit;
 
 namespace MsProduccionAlimentos.IntegrationTests.Seguridad;
 
-// S7 (REGLAS-MINIMAS S3, D8 del plan P5): cada endpoint declara sus roles.
+// S3: cada endpoint declara sus roles.
 [Collection(ColeccionApi.Nombre)]
 public class RolesIntegrationTests : IAsyncLifetime
 {
@@ -41,7 +41,7 @@ public class RolesIntegrationTests : IAsyncLifetime
         await ErroresHttpIntegrationTests.AfirmarErrorAsync(response, HttpStatusCode.Unauthorized, "NO_AUTENTICADO");
     }
 
-    // S8 (REGLAS-MINIMAS, L50 #17): un token con más de un rol no tiene ninguno, aunque uno sea admin.
+    // S8: un token con más de un rol no tiene ninguno, aunque uno sea admin.
     [Fact]
     public async Task ListarOrdenes_TokenConVariosRoles_Retorna403()
     {
@@ -62,7 +62,7 @@ public class RolesIntegrationTests : IAsyncLifetime
         // Act
         var response = await Cliente("paciente").GetAsync("/api/ordenes");
 
-        // Assert: código y mensaje del catálogo común (S27, D2.1).
+        // Assert: código y mensaje del catálogo común (D2.1).
         await ErroresHttpIntegrationTests.AfirmarErrorAsync(response, HttpStatusCode.Forbidden, "ACCESO_DENEGADO");
         using var json = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.Equal("No tiene permiso para realizar esta operación.", json.RootElement.GetProperty("mensaje").GetString());

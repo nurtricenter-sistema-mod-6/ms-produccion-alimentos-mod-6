@@ -4,10 +4,10 @@ using MsProduccionAlimentos.Application.Interfaces;
 namespace MsProduccionAlimentos.Application.IntegrationEvents.Manejadores;
 
 /// <summary>
-/// contrato.anulado (ms-contratos-facturacion, camelCase; saga de catering S22): borra de la
+/// contrato.anulado (ms-contratos-facturacion, camelCase; saga de contratación): borra de la
 /// réplica PacienteCatering el contrato anulado y el nombre y CI que llegaron con él
 /// (servicio.contratado). La dirección del calendario se conserva. Si la réplica no existe o
-/// tiene otro contrato, no hace nada (idempotente, D6 del plan P5).
+/// tiene otro contrato, no hace nada (idempotente).
 /// </summary>
 public sealed class ContratoAnuladoManejador : IManejadorEventoIntegracion
 {

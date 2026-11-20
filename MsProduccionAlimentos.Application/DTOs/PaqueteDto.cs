@@ -1,6 +1,6 @@
 namespace MsProduccionAlimentos.Application.DTOs;
 
-/// <summary>Fechas de auditoría en UTC-4 (S23).</summary>
+/// <summary>Fechas de auditoría en UTC-4 (D8).</summary>
 public record PaqueteDto(
     Guid Id,
     Guid PacienteId,

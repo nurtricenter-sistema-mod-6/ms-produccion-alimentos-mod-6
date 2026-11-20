@@ -9,7 +9,7 @@ using Xunit;
 
 namespace MsProduccionAlimentos.IntegrationTests.Ordenes;
 
-// A5 (REGLAS-MINIMAS, S27): toda escritura responde 200 con el recurso tal como lo devuelve su GET.
+// A5: toda escritura responde 200 con el recurso tal como lo devuelve su GET.
 // OrdenDto expone sus ítems y PaqueteDto sus porciones, para que el cliente obtenga itemId y porcionId.
 [Collection(ColeccionApi.Nombre)]
 public class RespuestasIntegrationTests : IAsyncLifetime

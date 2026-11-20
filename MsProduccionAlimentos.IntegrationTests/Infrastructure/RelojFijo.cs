@@ -1,6 +1,6 @@
 namespace MsProduccionAlimentos.IntegrationTests.Infrastructure;
 
-/// <summary>Reloj de prueba (S21): fechas fijas y avance explícito.</summary>
+/// <summary>Reloj de prueba (D7): fechas fijas y avance explícito.</summary>
 public sealed class RelojFijo : TimeProvider
 {
     public static readonly DateTimeOffset Inicio = new(2026, 11, 12, 14, 0, 0, TimeSpan.Zero);

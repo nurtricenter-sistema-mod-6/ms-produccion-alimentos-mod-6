@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace MsProduccionAlimentos.Application.IntegrationEvents.Manejadores;
 
 /// <summary>
-/// Lectura tolerante de payloads de otros equipos (REGLAS-MINIMAS M7): los servicios .NET
+/// Lectura tolerante de payloads de otros equipos (M7): los servicios .NET
 /// publican camelCase y los de Python snake_case, así que cada campo se busca por cualquiera de
 /// sus nombres. Un campo obligatorio ausente o con un valor ilegible lanza FormatException: el
 /// mensaje viola el contrato y va directo a la DLQ (M3). Nunca Parse, siempre TryParse.
@@ -88,7 +88,7 @@ internal static class PayloadJson
             _ => throw new FormatException($"El campo '{nombres[0]}' no es un booleano."),
         };
 
-    // T30: signo, espacios y punto decimal, sin separador de miles ("1,50" no es 150).
+    // Signo, espacios y punto decimal, sin separador de miles ("1,50" no es 150).
     private const NumberStyles EstiloDecimal = NumberStyles.Number & ~NumberStyles.AllowThousands;
 
     /// <summary>Número JSON o texto con cultura invariante ("1.50", como lo publica ms-plan-nutricional).</summary>

@@ -50,7 +50,7 @@ public class EntregarALogisticaCommandHandler : IRequestHandler<EntregarALogisti
         return Unit.Value;
     }
 
-    // D3 (S11): un paquete del corte D-1 pudo nacer sin nombre/CI (no había servicio.contratado)
+    // Un paquete del corte D-1 pudo nacer sin nombre/CI (no había servicio.contratado)
     // o sin dirección. Si la réplica ya los tiene, se completan; si no, el dominio rechaza la
     // entrega con DATOS_PACIENTE_PENDIENTES o DIRECCION_PENDIENTE (409).
     private async Task CompletarPendientesAsync(Paquete paquete, CancellationToken cancellationToken)

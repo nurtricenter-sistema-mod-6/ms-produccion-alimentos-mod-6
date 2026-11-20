@@ -1,6 +1,6 @@
 namespace MsProduccionAlimentos.Domain.Errores;
 
-/// <summary>Catálogo de errores de ms-produccion-alimentos (README, "Códigos de error").</summary>
+/// <summary>Catálogo de errores de ms-produccion-alimentos (README, "Errores").</summary>
 public static class ErroresProduccion
 {
     private static DomainException Validacion(string codigo, string mensaje) => new(codigo, mensaje, TipoError.Validacion);
@@ -8,7 +8,7 @@ public static class ErroresProduccion
     private static DomainException NoEncontrado(string codigo, string mensaje) => new(codigo, mensaje, TipoError.NoEncontrado);
 
     // --- Validación (400) ---
-    // S27 (REGLAS-MINIMAS D2.1): un id vacío usa el código y el mensaje comunes, con el campo en camelCase.
+    // D2.1: un id vacío usa el código y el mensaje comunes, con el campo en camelCase.
     public static DomainException IdInvalido(string campo) =>
         Validacion("ID_INVALIDO", $"El identificador '{campo}' no tiene un formato válido.");
     public static DomainException LoteProduccionRequerido() =>
@@ -54,7 +54,7 @@ public static class ErroresProduccion
     public static DomainException PorcionYaEnvasada() =>
         Conflicto("PORCION_YA_ENVASADA", "La porción ya fue envasada.");
 
-    // --- No encontrado (400, S27: el 404 es solo para un path inexistente) ---
+    // --- No encontrado (400, D2: el 404 es solo para un path inexistente) ---
     public static DomainException OrdenNoEncontrada(Guid id) =>
         NoEncontrado("ORDEN_NO_ENCONTRADA", $"No se encontró la orden con Id '{id}'.");
     public static DomainException ItemOrdenNoEncontrado(Guid id) =>

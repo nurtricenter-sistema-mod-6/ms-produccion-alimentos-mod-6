@@ -16,7 +16,7 @@ namespace MsProduccionAlimentos.Api.Controllers;
 
 [ApiController]
 [Route("api/ordenes")]
-// A5 (S27): toda escritura responde 200 con el recurso tal como lo devuelve su GET.
+// A5: toda escritura responde 200 con el recurso tal como lo devuelve su GET.
 [Authorize(Roles = Roles.AdminCocina)]
 public class OrdenesController : ControllerBase
 {

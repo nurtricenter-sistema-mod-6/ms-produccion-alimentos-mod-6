@@ -5,7 +5,7 @@ using MsProduccionAlimentos.Infrastructure.Messaging;
 namespace MsProduccionAlimentos.Infrastructure.Salud;
 
 /// <summary>
-/// S8 (REGLAS-MINIMAS H2): comprueba que la conexión compartida a RabbitMQ esté abierta (la
+/// H2: comprueba que la conexión compartida a RabbitMQ esté abierta (la
 /// abre si hace falta). Con RabbitMq:Habilitado=false (tests, ejecución sin broker) el broker
 /// no está configurado: se informa así y no hace fallar /health.
 /// </summary>

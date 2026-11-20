@@ -10,7 +10,7 @@ namespace MsProduccionAlimentos.Tests.Application;
 
 public class CancelarOrdenCommandHandlerTests
 {
-    // S21 (INC-19): el instante de la cancelación sale del TimeProvider inyectado.
+    // D7: el instante de la cancelación sale del TimeProvider inyectado.
     private static readonly DateTimeOffset Ahora = new(2026, 3, 12, 18, 30, 0, TimeSpan.Zero);
 
     private sealed class RelojFijo(DateTimeOffset ahora) : TimeProvider

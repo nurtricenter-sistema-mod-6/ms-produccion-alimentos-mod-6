@@ -9,10 +9,10 @@ using Xunit;
 
 namespace MsProduccionAlimentos.ContractTests;
 
-// REGLAS-MINIMAS K4: un test de contrato por evento consumido con efecto. Cada payload copia la
-// forma que publica el productor (ESTADO-IMPLEMENTACION §5 y §5.1):
-// - ms-catering: luis/Repo-ms-catering/src/catering/infrastructure/messaging/eventos_integracion.py (snake_case)
-// - ms-plan-nutricional: .../plan_nutricional/infrastructure/messaging/eventos_integracion.py, _actualizado (snake_case)
+// K4: un test de contrato por evento consumido con efecto. Cada payload copia la
+// forma que publica el productor (catálogo de eventos §5 y §5.1):
+// - ms-catering: infrastructure/messaging/eventos_integracion.py (snake_case)
+// - ms-plan-nutricional: infrastructure/messaging/eventos_integracion.py, _actualizado (snake_case)
 // - ms-contratos: ServicioContratadoIntegrationEvent y ContratoAnuladoIntegrationEvent (camelCase, enums como texto)
 public class EventosConsumidosContractTests
 {
@@ -166,8 +166,8 @@ public class EventosConsumidosContractTests
         Assert.Equal("DESAYUNO", receta.TipoComida);
     }
 
-    // T30: la cantidad en texto usa solo el punto decimal (cultura invariante). Un separador de
-    // miles no se acepta: "1,50" se leía como 150. Es una violación de contrato (M3 ⇒ DLQ).
+    // La cantidad en texto usa solo el punto decimal (cultura invariante). Un separador de
+    // miles no se acepta ("1,50" no es 150): es una violación de contrato (M3 ⇒ DLQ).
     [Theory]
     [InlineData("1,50")]
     [InlineData("1,500.00")]

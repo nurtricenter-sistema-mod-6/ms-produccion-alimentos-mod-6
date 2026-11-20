@@ -7,7 +7,7 @@ namespace MsProduccionAlimentos.Application.IntegrationEvents.Manejadores;
 /// <summary>
 /// plan_nutricional.actualizado (ms-plan-nutricional, snake_case): reemplaza la réplica del plan
 /// (plan → días → recetas) con la foto completa del evento. El corte D-1 la usa para resolver las
-/// recetas de cada entrega (S11). No reescribe órdenes ya generadas (D2).
+/// recetas de cada entrega. No reescribe órdenes ya generadas.
 /// </summary>
 public sealed class PlanNutricionalActualizadoManejador : IManejadorEventoIntegracion
 {

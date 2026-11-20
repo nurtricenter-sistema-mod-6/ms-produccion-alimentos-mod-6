@@ -5,7 +5,7 @@ using MsProduccionAlimentos.Domain.ValueObjects;
 
 namespace MsProduccionAlimentos.Tests.Domain;
 
-// S11: orden y paquetes generados por el corte D-1 (decisiones D2, D3 y D5 del plan P5).
+// Orden y paquetes generados por el corte D-1.
 public class CorteDomainTests
 {
     private static readonly DateOnly Fecha = new(2026, 11, 14);

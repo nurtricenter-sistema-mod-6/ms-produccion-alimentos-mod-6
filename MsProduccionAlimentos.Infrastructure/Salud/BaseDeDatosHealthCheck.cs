@@ -6,7 +6,7 @@ using MsProduccionAlimentos.Infrastructure.Persistence;
 namespace MsProduccionAlimentos.Infrastructure.Salud;
 
 /// <summary>
-/// S8 (REGLAS-MINIMAS H2): abre una conexión real a SQL Server y ejecuta SELECT 1. No usa la
+/// H2: abre una conexión real a SQL Server y ejecuta SELECT 1. No usa la
 /// estrategia de reintentos del DbContext para que una base caída se informe en segundos.
 /// </summary>
 public sealed class BaseDeDatosHealthCheck : IHealthCheck

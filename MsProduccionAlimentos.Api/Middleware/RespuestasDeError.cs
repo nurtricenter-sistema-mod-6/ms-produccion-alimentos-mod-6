@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace MsProduccionAlimentos.Api.Middleware;
 
-// REGLAS-MINIMAS D2, S19: el único que escribe el cuerpo de error { "codigo", "mensaje" }.
+// D2: el único que escribe el cuerpo de error { "codigo", "mensaje" }.
 public static class RespuestasDeError
 {
     private static readonly JsonSerializerOptions Opciones = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };

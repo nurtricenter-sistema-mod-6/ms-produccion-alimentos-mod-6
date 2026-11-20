@@ -1,5 +1,5 @@
 using Microsoft.Extensions.Logging;
-// D1 (P5): la integración se prueba contra SQL Server real en un contenedor (Testcontainers),
+// K4: la integración se prueba contra SQL Server real en un contenedor (Testcontainers),
 // el mismo motor de producción, y el esquema se crea con las migraciones (Migrate en Program).
 // Cada instancia de la fábrica levanta su propio contenedor.
 

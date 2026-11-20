@@ -3,7 +3,7 @@ namespace MsProduccionAlimentos.Application.ReadModels;
 /// <summary>
 /// Réplica local (read model) del plan nutricional, armada solo con plan_nutricional.actualizado
 /// (ms-plan-nutricional, event-carried state transfer): plan → días → recetas. Cada evento
-/// reemplaza la foto completa. El corte D-1 (S11) resuelve con ella las recetas de cada entrega.
+/// reemplaza la foto completa. El corte D-1 resuelve con ella las recetas de cada entrega.
 /// </summary>
 public class PlanReplica
 {

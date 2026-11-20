@@ -7,7 +7,7 @@ namespace MsProduccionAlimentos.Tests.Domain;
 
 public class OrdenProduccionTests
 {
-    // S21 (INC-19): el instante de la cancelación lo recibe el agregado; nunca lee el reloj.
+    // D7: el instante de la cancelación lo recibe el agregado; nunca lee el reloj.
     private static readonly DateTime Instante = new(2026, 3, 12, 18, 30, 0, DateTimeKind.Utc);
 
     // --- Generar ---

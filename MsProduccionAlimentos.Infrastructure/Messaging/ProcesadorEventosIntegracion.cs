@@ -24,7 +24,7 @@ public enum ResultadoProcesamiento
 }
 
 /// <summary>
-/// Procesa un mensaje recibido de RabbitMQ con el inbox idempotente (REGLAS-MINIMAS M5, M6): el
+/// Procesa un mensaje recibido de RabbitMQ con el inbox idempotente (M5, M6): el
 /// efecto del manejador y la fila de EventosProcesados se guardan en el mismo SaveChanges. Lo usa
 /// ConsumidorEventosIntegracion, que traduce el resultado a ack/reject/nack.
 /// </summary>
@@ -75,7 +75,7 @@ public sealed class ProcesadorEventosIntegracion
             }
             catch (DbUpdateException ex) when (EsCorteDuplicado(ex))
             {
-                // D5 (S11): otro mensaje del corte de la misma fecha ganó la carrera. No es un error:
+                // Otro mensaje del corte de la misma fecha ganó la carrera. No es un error:
                 // se descarta el efecto y se registra solo el inbox.
                 _logger.LogInformation("[Inbox] El corte de esa fecha ya existía (índice {Indice}); {MessageId} no genera otra orden.",
                     NurTricenterDbContext.IndiceOrdenCortePorFecha, messageId);

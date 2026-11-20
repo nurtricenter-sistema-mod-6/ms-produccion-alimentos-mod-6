@@ -3,7 +3,7 @@ using MsProduccionAlimentos.Domain.Aggregates;
 
 namespace MsProduccionAlimentos.Tests.Arquitectura;
 
-// REGLAS-MINIMAS A2 (S9): Application no usa el ORM y Domain no importa ORM, web ni broker.
+// A2: Application no usa el ORM y Domain no importa ORM, web ni broker.
 public class CapasTests
 {
     [Fact]

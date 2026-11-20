@@ -9,7 +9,7 @@ using MsProduccionAlimentos.Infrastructure.Persistence;
 namespace MsProduccionAlimentos.Infrastructure.Queries;
 
 // Proyecciones de lectura compartidas por las consultas: la parte traducible a SQL (Fila) y
-// la conversión final a DTO en memoria (ADto), que devuelve las fechas en UTC-4 (S23).
+// la conversión final a DTO en memoria (ADto), que devuelve las fechas en UTC-4 (D8).
 internal static class ProyeccionOrden
 {
     internal sealed record FilaOrden(

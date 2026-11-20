@@ -5,7 +5,7 @@ using Xunit;
 
 namespace MsProduccionAlimentos.IntegrationTests.Salud;
 
-// S8 (REGLAS-MINIMAS H2): /health comprueba la base y el broker; un /health estático engaña a Consul.
+// H2: /health comprueba la base y el broker; un /health estático engaña a Consul.
 // Cada test usa su propia fábrica (y su propio contenedor) porque uno de ellos detiene la base.
 public class HealthIntegrationTests
 {
@@ -51,7 +51,7 @@ public class HealthIntegrationTests
             c => Assert.Equal(new[] { "nombre", "estado" }, c.EnumerateObject().Select(p => p.Name)));
     }
 
-    // H2 (S27): {estado, componentes[{nombre, estado}]} con DISPONIBLE / NO_DISPONIBLE, igual en todos los servicios.
+    // H2: {estado, componentes[{nombre, estado}]} con DISPONIBLE / NO_DISPONIBLE, igual en todos los servicios.
     private static string? Componente(JsonDocument json, string nombre) =>
         json.RootElement.GetProperty("componentes").EnumerateArray()
             .Single(c => c.GetProperty("nombre").GetString() == nombre)

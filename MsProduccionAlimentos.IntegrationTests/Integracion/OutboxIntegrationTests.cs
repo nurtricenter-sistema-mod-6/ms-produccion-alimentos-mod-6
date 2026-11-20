@@ -11,7 +11,7 @@ using Xunit;
 
 namespace MsProduccionAlimentos.IntegrationTests.Integracion;
 
-// M4 / K4 (REGLAS-MINIMAS): el evento de integración se escribe en OutboxMessages en la misma
+// M4, K4: el evento de integración se escribe en OutboxMessages en la misma
 // transacción que el agregado, y queda pendiente (ProcesadoEn null) hasta que el relay lo publica.
 // La fábrica apaga el relay (RabbitMq:Habilitado=false), así que la fila se lee tal como la dejó
 // el comando, contra el SQL Server real del contenedor.

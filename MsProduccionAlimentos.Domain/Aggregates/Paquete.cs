@@ -38,7 +38,7 @@ public class Paquete
     }
 
     /// <summary>
-    /// D2 (S11): paquete del corte D-1 sin recetas resueltas (sin plan o sin réplica del día).
+    /// Paquete del corte D-1 sin recetas resueltas (sin plan o sin réplica del día).
     /// Se produce sin porciones; no puede marcarse listo mientras siga pendiente.
     /// </summary>
     public static Paquete ArmarPendienteRecetas(Guid pacienteId, OrdenId ordenId, Etiqueta etiqueta, DateOnly fecha)
@@ -50,7 +50,7 @@ public class Paquete
     }
 
     /// <summary>
-    /// Cocina agrega una porción. En un paquete PendienteRecetas (D2) es la forma de cargar a mano
+    /// Cocina agrega una porción. En un paquete PendienteRecetas es la forma de cargar a mano
     /// las recetas que el corte no pudo resolver: la primera porción lo pasa a EnPreparacion.
     /// </summary>
     public Porcion AgregarPorcion(Guid recetaId, decimal cantidad)
@@ -75,7 +75,7 @@ public class Paquete
 
     public void EntregarALogistica()
     {
-        // D3 (S11): la comida se produce, pero logística no recibe un paquete sin dirección ni
+        // La comida se produce, pero logística no recibe un paquete sin dirección ni
         // un paquete sin nombre o CI en la etiqueta.
         if (Etiqueta.DireccionPendiente)
             throw ErroresProduccion.DireccionPendiente();
@@ -87,10 +87,10 @@ public class Paquete
         Estado = EstadoPaquete.EntregadoLogistica;
     }
 
-    /// <summary>D3: direccion_entrega.cambiada resuelve la dirección pendiente del día.</summary>
+    /// <summary>direccion_entrega.cambiada resuelve la dirección pendiente del día.</summary>
     public void ResolverDireccion(string direccionEntrega) => Etiqueta = Etiqueta.ConDireccion(direccionEntrega);
 
-    /// <summary>D3: completa el nombre y el CI cuando la réplica de servicio.contratado los trae.</summary>
+    /// <summary>Completa el nombre y el CI cuando la réplica de servicio.contratado los trae.</summary>
     public void CompletarDatosPaciente(string nombrePaciente, string numeroId) =>
         Etiqueta = Etiqueta.ConDatosPaciente(nombrePaciente, numeroId);
 }

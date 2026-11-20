@@ -11,7 +11,7 @@ using MsProduccionAlimentos.Domain.ValueObjects;
 
 namespace MsProduccionAlimentos.Tests.Application;
 
-// S11 (D2, D3, D5) en los manejadores de Application, con los puertos simulados.
+// Corte D-1 en los manejadores de Application, con los puertos simulados.
 public class CorteHandlersTests
 {
     private static readonly DateOnly Fecha = new(2026, 11, 14);

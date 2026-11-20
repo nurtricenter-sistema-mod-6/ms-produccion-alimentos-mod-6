@@ -10,7 +10,7 @@ using Xunit;
 
 namespace MsProduccionAlimentos.IntegrationTests.Auditoria;
 
-// S23 (S21): fecha de creación y de modificación, fijadas por la persistencia con el reloj
+// D8 y D7: fecha de creación y de modificación, fijadas por la persistencia con el reloj
 // inyectado y devueltas en UTC-4 (-04:00).
 [Collection(ColeccionApi.Nombre)]
 public class FechasAuditoriaIntegrationTests : IAsyncLifetime

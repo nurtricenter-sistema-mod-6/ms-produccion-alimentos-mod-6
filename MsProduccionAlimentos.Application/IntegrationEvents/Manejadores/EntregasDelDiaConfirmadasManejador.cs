@@ -9,16 +9,16 @@ namespace MsProduccionAlimentos.Application.IntegrationEvents.Manejadores;
 
 /// <summary>
 /// entregas_del_dia.confirmadas (ms-catering, corte D-1, snake_case; también acepta camelCase, M7).
-/// S11 (ESTADO-IMPLEMENTACION §5.1): genera la orden de producción del día (Origen CORTE) y un
-/// paquete por entrega. Decisiones del plan P5:
-/// - D2: una entrega sin plan o sin réplica del día da un paquete PendienteRecetas sin porciones.
+/// Genera la orden de producción del día (Origen CORTE) y un
+/// paquete por entrega:
+/// - Una entrega sin plan o sin réplica del día da un paquete PendienteRecetas sin porciones.
 ///   Las demás aportan sus recetas a la orden (un item por receta con el total de porciones) y
 ///   al paquete (una porción por receta, con la cantidad del plan).
-/// - D3: dirección pendiente o paciente sin nombre/CI en la réplica: el paquete se produce y la
+/// - Dirección pendiente o paciente sin nombre/CI en la réplica: el paquete se produce y la
 ///   etiqueta lo marca como pendiente; logística no lo recibe hasta resolverlo.
-/// - D4: orden, paquetes, réplica e inbox se guardan en el mismo SaveChanges del consumidor
-///   (excepción justificada a "un agregado por transacción", igual que desde-pedidos).
-/// - D5: un solo corte por fecha. Si ya existe la orden de corte de esa fecha, no hace nada.
+/// - Orden, paquetes, réplica e inbox se guardan en el mismo SaveChanges del consumidor
+///   (excepción justificada a D3, "un agregado por transacción", igual que desde-pedidos).
+/// - Un solo corte por fecha. Si ya existe la orden de corte de esa fecha, no hace nada.
 /// Un evento sin entregas o con fecha ilegible viola el contrato (FormatException ⇒ DLQ).
 /// </summary>
 public sealed class EntregasDelDiaConfirmadasManejador : IManejadorEventoIntegracion

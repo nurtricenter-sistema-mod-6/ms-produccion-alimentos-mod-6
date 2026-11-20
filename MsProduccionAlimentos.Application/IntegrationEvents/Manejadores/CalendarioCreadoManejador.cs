@@ -33,12 +33,12 @@ public sealed class CalendarioCreadoManejador : IManejadorEventoIntegracion
             _replica.AgregarPaciente(paciente);
         }
 
-        // contrato_id llega en los calendarios de la saga (S22); un calendario creado por REST
+        // contrato_id llega en los calendarios de la saga de contratación; un calendario creado por REST
         // lo trae en null y no borra el contrato que ya dejó servicio.contratado.
         if (PayloadJson.GuidOpcional(evento, "contrato_id", "contratoId") is { } contratoId)
             paciente.ContratoCateringId = contratoId;
 
-        // INC-3: con direccion_pendiente el texto ("Por definir") no es una dirección real, así que
+        // Con direccion_pendiente el texto ("Por definir") no es una dirección real, así que
         // la réplica queda sin dirección (D6). Si el campo no viene, la dirección es la publicada.
         if (PayloadJson.Booleano(evento, false, "direccion_pendiente", "direccionPendiente"))
         {

@@ -12,8 +12,8 @@ using Xunit;
 
 namespace MsProduccionAlimentos.IntegrationTests.Integracion;
 
-// S11 (corte D-1), S22 (contrato.anulado) y la réplica de planes, de punta a punta por el
-// procesador del consumidor: inbox en la misma transacción (M5), DLQ (M3) e idempotencia (D5).
+// Corte D-1, contrato.anulado y la réplica de planes, de punta a punta por el
+// procesador del consumidor: inbox en la misma transacción (M5), DLQ (M3) e idempotencia (M6).
 [Collection(ColeccionApi.Nombre)]
 public class CorteIntegrationTests : IAsyncLifetime
 {

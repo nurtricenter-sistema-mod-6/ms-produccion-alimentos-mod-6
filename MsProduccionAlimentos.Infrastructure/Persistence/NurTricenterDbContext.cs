@@ -17,7 +17,7 @@ public class NurTricenterDbContext : DbContext
         _reloj = reloj;
     }
 
-    // S23: las fechas de auditoría se fijan aquí, nunca en el handler.
+    // D8: las fechas de auditoría se fijan aquí, nunca en el handler.
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         Auditoria.Aplicar(ChangeTracker, _reloj);
@@ -39,7 +39,7 @@ public class NurTricenterDbContext : DbContext
     public DbSet<PlanReplica> PlanesReplica => Set<PlanReplica>();
     public DbSet<DiaPlanReplica> DiasPlanReplica => Set<DiaPlanReplica>();
 
-    /// <summary>D5 (S11): una sola orden de corte por fecha. El consumidor reconoce este nombre.</summary>
+    /// <summary>Una sola orden de corte por fecha. El consumidor reconoce este nombre.</summary>
     public const string IndiceOrdenCortePorFecha = "UX_OrdenesProd_Fecha_Corte";
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -146,7 +146,7 @@ public class NurTricenterDbContext : DbContext
                 etiqueta.Property(e => e.NumeroId)
                     .HasColumnName("Etiqueta_NumeroId")
                     .HasMaxLength(50);
-                // D3: null = dato pendiente; las banderas se derivan, no se guardan.
+                // null = dato pendiente; las banderas se derivan, no se guardan.
                 etiqueta.Ignore(e => e.DireccionPendiente);
                 etiqueta.Ignore(e => e.DatosPacientePendientes);
             });

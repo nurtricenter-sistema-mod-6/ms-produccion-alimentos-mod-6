@@ -5,9 +5,9 @@ using Xunit;
 
 namespace MsProduccionAlimentos.ContractTests;
 
-// REGLAS-MINIMAS K4 (INC-26): un test de contrato por evento publicado. Cada evento se serializa
-// como lo hace el outbox (JsonEventos) y se compara con el catálogo (ESTADO-IMPLEMENTACION §5) y
-// con el payload que documenta el consumidor (ms-logistica docs/DESIGN.md §9.2.1), en camelCase (M7).
+// K4: un test de contrato por evento publicado. Cada evento se serializa
+// como lo hace el outbox (JsonEventos) y se compara con el catálogo de eventos (§5) y
+// con el payload que documenta el consumidor (DESIGN.md §9.2.1 de ms-logistica), en camelCase (M7).
 public class EventosPublicadosContractTests
 {
     private static readonly Guid PaqueteId = Guid.Parse("53d3bd47-82ca-4fe3-b4ff-ee8f0a528e48");

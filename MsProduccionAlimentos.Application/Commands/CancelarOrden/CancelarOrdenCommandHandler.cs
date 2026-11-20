@@ -31,7 +31,7 @@ public class CancelarOrdenCommandHandler : IRequestHandler<CancelarOrdenCommand,
         var orden = await _repository.ObtenerPorId(OrdenId.De(request.OrdenId))
             ?? throw ErroresProduccion.OrdenNoEncontrada(request.OrdenId);
 
-        // S21 (INC-19): el instante sale del reloj inyectable y el evento lo conserva en UTC.
+        // D7: el instante sale del reloj inyectable y el evento lo conserva en UTC.
         orden.Cancelar(request.Motivo, _reloj.GetUtcNow().UtcDateTime);
 
         // Patrón Transactional Outbox: el evento de integración se encola en el mismo

@@ -1,6 +1,6 @@
 namespace MsProduccionAlimentos.Application.DTOs;
 
-/// <summary>Origen: MANUAL (HTTP) o CORTE (entregas_del_dia.confirmadas). Fechas en UTC-4 (S23).</summary>
+/// <summary>Origen: MANUAL (HTTP) o CORTE (entregas_del_dia.confirmadas). Fechas en UTC-4 (D8).</summary>
 public record OrdenDto(
     Guid Id,
     DateOnly Fecha,

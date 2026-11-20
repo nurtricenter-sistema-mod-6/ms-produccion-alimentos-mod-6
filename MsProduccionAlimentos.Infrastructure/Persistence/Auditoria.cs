@@ -5,9 +5,9 @@ using MsProduccionAlimentos.Application.Configuration;
 
 namespace MsProduccionAlimentos.Infrastructure.Persistence;
 
-// S23: fecha de creación y de modificación de todo lo que se crea o se modifica
+// D8: fecha de creación y de modificación de todo lo que se crea o se modifica
 // (OrdenProduccion, ItemOrden, Paquete, Porcion). Son propiedades sombra datetimeoffset que fija
-// la capa de persistencia con el reloj inyectado (S21), en UTC-4 (ZonaNegocio).
+// la capa de persistencia con el reloj inyectado (D7), en UTC-4 (ZonaNegocio).
 internal static class Auditoria
 {
     public const string Creacion = "FechaCreacion";

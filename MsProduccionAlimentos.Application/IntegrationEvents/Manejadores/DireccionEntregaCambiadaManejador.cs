@@ -7,7 +7,7 @@ namespace MsProduccionAlimentos.Application.IntegrationEvents.Manejadores;
 /// <summary>
 /// direccion_entrega.cambiada (ms-catering): guarda la dirección de un día puntual, que tiene
 /// prioridad sobre la dirección por defecto al etiquetar el paquete de ese día, y resuelve la
-/// dirección pendiente de los paquetes de ese día (D3).
+/// dirección pendiente de los paquetes de ese día.
 /// </summary>
 public sealed class DireccionEntregaCambiadaManejador : IManejadorEventoIntegracion
 {
@@ -47,7 +47,7 @@ public sealed class DireccionEntregaCambiadaManejador : IManejadorEventoIntegrac
         dia.Latitud = PayloadJson.Decimal(nueva, "latitud");
         dia.Longitud = PayloadJson.Decimal(nueva, "longitud");
 
-        // D3 (S11): resuelve la dirección pendiente de los paquetes del corte D-1 de ese día.
+        // Resuelve la dirección pendiente de los paquetes del corte D-1 de ese día.
         foreach (var paquete in await _paquetes.ObtenerPorPacienteYFechaAsync(pacienteId, fecha, cancellationToken))
         {
             if (paquete.Etiqueta.DireccionPendiente)

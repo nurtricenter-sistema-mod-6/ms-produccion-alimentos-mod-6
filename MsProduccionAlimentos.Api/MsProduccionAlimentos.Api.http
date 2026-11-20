@@ -1,6 +1,6 @@
 # ms-produccion-alimentos: pedidos de ejemplo contra el servicio directo (puerto 5234).
 # El token sale de POST /auth/login del API Gateway (usuario cocina o admin).
-# Toda escritura responde 200 con el recurso como lo devuelve su GET (A5, S27).
+# Toda escritura responde 200 con el recurso como lo devuelve su GET (A5).
 @host = http://localhost:5234
 @token = <pegar aquí el token de cocina>
 

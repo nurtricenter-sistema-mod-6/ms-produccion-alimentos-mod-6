@@ -5,7 +5,7 @@ using MsProduccionAlimentos.Domain.ValueObjects;
 
 namespace MsProduccionAlimentos.Tests.Domain;
 
-// S27 (REGLAS-MINIMAS D2.1): un id vacío es 400 ID_INVALIDO con el nombre del campo en camelCase,
+// D2.1: un id vacío es 400 ID_INVALIDO con el nombre del campo en camelCase,
 // el mismo código y el mismo mensaje que en los demás servicios.
 public class IdsVaciosTests
 {

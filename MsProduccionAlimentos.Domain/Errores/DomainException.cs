@@ -1,6 +1,6 @@
 namespace MsProduccionAlimentos.Domain.Errores;
 
-/// <summary>Clase de error de negocio; la capa web la traduce a 400, 409 o 404 (REGLAS-MINIMAS D2, S19).</summary>
+/// <summary>Clase de error de negocio; la capa web la traduce a 400 o 409 (D2).</summary>
 public enum TipoError
 {
     Validacion,
@@ -9,7 +9,7 @@ public enum TipoError
 }
 
 /// <summary>
-/// Error de negocio con un código del catálogo del servicio (README, "Códigos de error").
+/// Error de negocio con un código del catálogo del servicio (README, "Errores").
 /// La lanzan los agregados antes de mutar el estado y los handlers cuando un recurso no existe.
 /// </summary>
 public sealed class DomainException : Exception

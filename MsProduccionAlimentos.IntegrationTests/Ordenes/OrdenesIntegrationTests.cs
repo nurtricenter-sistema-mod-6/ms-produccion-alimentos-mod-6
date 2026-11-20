@@ -32,19 +32,12 @@ public class OrdenesIntegrationTests : IAsyncLifetime
 
     public Task DisposeAsync() => Task.CompletedTask;
 
-    // -----------------------------------------------------------------------
-    // Helper: autentica al cliente de pruebas con un JWT de rol admin, firmado igual que
-    // los que emite el API Gateway (POST /auth/login), y lo deja como header por defecto.
-    // -----------------------------------------------------------------------
     private Task AutenticarClienteAsync()
     {
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TokenDePrueba.Generar("admin"));
         return Task.CompletedTask;
     }
 
-    // -----------------------------------------------------------------------
-    // Test 1 — Flujo correcto: GenerarOrdenDesdePedidos con dos pacientes
-    // -----------------------------------------------------------------------
     [Fact]
     public async Task GenerarOrdenDesdePedidos_ConDosPacientes_Retorna200ConOrdenYDosPaquetes()
     {
@@ -111,9 +104,6 @@ public class OrdenesIntegrationTests : IAsyncLifetime
         Assert.Equal(2, paquetes.Count);
     }
 
-    // -----------------------------------------------------------------------
-    // Test 2 — Flujo incorrecto: sin pedidos → 400
-    // -----------------------------------------------------------------------
     [Fact]
     public async Task GenerarOrdenDesdePedidos_SinPedidos_Retorna400()
     {
@@ -128,14 +118,10 @@ public class OrdenesIntegrationTests : IAsyncLifetime
         // Act
         var response = await _client.PostAsJsonAsync("/api/ordenes/desde-pedidos", request);
 
-        // Assert — el dominio lanza ArgumentException para lista vacía;
-        // el middleware lo mapea a 400
+        // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
-    // -----------------------------------------------------------------------
-    // Test 3 — Flujo correcto: POST /api/ordenes (endpoint simple)
-    // -----------------------------------------------------------------------
     [Fact]
     public async Task GenerarOrdenPorEndpointSimple_ConDatosValidos_Retorna200YPersiste()
     {
@@ -170,13 +156,9 @@ public class OrdenesIntegrationTests : IAsyncLifetime
         var todasOrdenes = await context.OrdenesProd.ToListAsync();
         var orden = todasOrdenes.FirstOrDefault(o => o.Id.Valor == body.Id);
         Assert.NotNull(orden);
-        // La orden recién creada debe estar en estado Pendiente
         Assert.Equal(EstadoOrden.Pendiente, orden.Estado);
     }
 }
 
-// DTOs de respuesta para deserializar
 file record IdRespuesta(Guid Id);
 file record OrdenConPaquetesRespuesta(IdRespuesta Orden, List<IdRespuesta> Paquetes);
-
-// DTO para deserializar la respuesta de /api/auth/login

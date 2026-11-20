@@ -6,7 +6,7 @@ using MsProduccionAlimentos.Infrastructure.Persistence;
 
 namespace MsProduccionAlimentos.Infrastructure.Queries;
 
-// A2 (S9): las consultas viven en Infrastructure; Application solo declara la query y el DTO.
+// A2: las consultas viven en Infrastructure; Application solo declara la query y el DTO.
 public sealed class ListarOrdenesQueryHandler : IRequestHandler<ListarOrdenesQuery, List<OrdenDto>>
 {
     private readonly NurTricenterDbContext _context;

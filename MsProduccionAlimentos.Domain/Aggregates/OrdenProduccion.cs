@@ -44,7 +44,7 @@ public class OrdenProduccion
     }
 
     /// <summary>
-    /// S11: orden del corte D-1 (entregas_del_dia.confirmadas). Hay una sola por fecha (D5: índice
+    /// Orden del corte D-1 (entregas_del_dia.confirmadas). Hay una sola por fecha (índice
     /// único filtrado sobre Fecha con Origen = CORTE); el lote se deriva de la fecha.
     /// </summary>
     public static OrdenProduccion CrearDesdeCorte(DateOnly fecha) =>
@@ -74,7 +74,7 @@ public class OrdenProduccion
         Estado = EstadoOrden.Completada;
     }
 
-    // S21 (INC-19): el agregado no lee el reloj; recibe el instante (UTC) de la cancelación.
+    // D7: el agregado no lee el reloj; recibe el instante (UTC) de la cancelación.
     public void Cancelar(string motivo, DateTime fechaCancelacion)
     {
         if (Estado == EstadoOrden.Completada)

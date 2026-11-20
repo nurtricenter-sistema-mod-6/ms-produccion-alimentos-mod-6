@@ -8,7 +8,7 @@ using Xunit;
 
 namespace MsProduccionAlimentos.IntegrationTests.Errores;
 
-// S19 (REGLAS-MINIMAS D2): ninguna entrada realista del cliente produce un 500 y todo error
+// D2: ninguna entrada realista del cliente produce un 500 y todo error
 // responde { "codigo", "mensaje" }.
 [Collection(ColeccionApi.Nombre)]
 public class ErroresHttpIntegrationTests : IAsyncLifetime
@@ -58,7 +58,7 @@ public class ErroresHttpIntegrationTests : IAsyncLifetime
         await AfirmarErrorAsync(response, HttpStatusCode.BadRequest, "ORDEN_NO_ENCONTRADA");
     }
 
-    // T30, S27 (D2.1): un id mal formado en la ruta es 400 ID_INVALIDO con el nombre del parámetro;
+    // D2.1: un id mal formado en la ruta es 400 ID_INVALIDO con el nombre del parámetro;
     // el 404 queda solo para un path que no existe.
     [Theory]
     [InlineData("GET", "/api/ordenes/no-es-un-guid", "id")]

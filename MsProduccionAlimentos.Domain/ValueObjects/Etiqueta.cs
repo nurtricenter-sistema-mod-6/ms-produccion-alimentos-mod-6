@@ -3,7 +3,7 @@ using MsProduccionAlimentos.Domain.Errores;
 namespace MsProduccionAlimentos.Domain.ValueObjects;
 
 /// <summary>
-/// Etiqueta del paquete. Por HTTP se crea completa (Crear). En el corte D-1 (S11, D3) un dato
+/// Etiqueta del paquete. Por HTTP se crea completa (Crear). En el corte D-1 un dato
 /// que todavía no llegó (dirección pendiente, o nombre/CI sin servicio.contratado) queda en null y
 /// la etiqueta lo marca como pendiente: nunca se inventa un texto que parezca un dato real (D6).
 /// </summary>

@@ -15,7 +15,7 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Comandos en Application; consultas en Infrastructure (A2, S9).
+// Comandos en Application; consultas en Infrastructure (A2).
 builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(
     typeof(GenerarOrdenCommand).Assembly,
     typeof(MsProduccionAlimentos.Infrastructure.DependencyInjection).Assembly));
@@ -25,13 +25,13 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 
-// S19: un cuerpo, query o valor de ruta que no se puede leer responde 400 {codigo, mensaje}.
+// D2: un cuerpo, query o valor de ruta que no se puede leer responde 400 {codigo, mensaje}.
 // SuppressMapClientErrors evita el ProblemDetails automático en 404/415, para que
 // UseStatusCodePages responda con el mismo cuerpo {codigo, mensaje}.
 builder.Services.Configure<ApiBehaviorOptions>(options =>
 {
     options.SuppressMapClientErrors = true;
-    // T30, S27 (D2.1): un Guid mal formado en la ruta o la query es ID_INVALIDO con el nombre del parámetro.
+    // D2.1: un Guid mal formado en la ruta o la query es ID_INVALIDO con el nombre del parámetro.
     options.InvalidModelStateResponseFactory = context =>
     {
         var claves = context.ModelState.Where(e => e.Value?.Errors.Count > 0).Select(e => e.Key).ToList();
@@ -75,10 +75,10 @@ builder.Services
             NameClaimType = "name",
             ClockSkew = TimeSpan.FromSeconds(30),
         };
-        // S19: 401 y 403 también responden {codigo, mensaje}.
+        // D2.1: 401 y 403 también responden {codigo, mensaje}.
         options.Events = new JwtBearerEvents
         {
-            // S8 (REGLAS-MINIMAS, L50 #17): un token con más de un rol no tiene ninguno,
+            // S8: un token con más de un rol no tiene ninguno,
             // así todo endpoint con roles responde 403, igual que el gateway.
             OnTokenValidated = context =>
             {
@@ -99,7 +99,7 @@ builder.Services
         };
     });
 
-// S7 (REGLAS-MINIMAS S3): cada endpoint declara sus roles (Seguridad/Roles.cs). La política
+// S3: cada endpoint declara sus roles (Seguridad/Roles.cs). La política
 // por defecto exige un usuario autenticado, así un endpoint nuevo nunca queda abierto; /health
 // es la única excepción (AllowAnonymous).
 builder.Services.AddAuthorization(options =>
@@ -110,7 +110,7 @@ builder.Services.AddAuthorization(options =>
 // --- Service Discovery: Consul -----------------------------------------
 // Esta instancia se anuncia sola en Consul al arrancar (nombre, dirección, puerto) y se
 // da de baja al apagarse. Consul además le hace health check a GET /health cada 10s.
-// S8: /health comprueba SQL Server y RabbitMQ (Infrastructure/Salud).
+// H2: /health comprueba SQL Server y RabbitMQ (Infrastructure/Salud).
 builder.Services.AddHealthChecks()
     .AddCheck<BaseDeDatosHealthCheck>(RespuestaSalud.BaseDeDatos, timeout: TimeSpan.FromSeconds(5))
     .AddCheck<RabbitMqHealthCheck>(RespuestaSalud.Broker, timeout: TimeSpan.FromSeconds(5));
@@ -141,17 +141,16 @@ builder.Services.AddSwaggerGen(options =>
 
 var app = builder.Build();
 
-// Aplicar migraciones automáticamente al arrancar
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<NurTricenterDbContext>();
     db.Database.Migrate();
 }
 
-// Primero del pipeline: traduce cualquier fallo de abajo a {codigo, mensaje} (S19).
+// Primero del pipeline: traduce cualquier fallo de abajo a {codigo, mensaje} (D2).
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
-// S19: los errores del framework sin cuerpo (ruta inexistente, método no permitido,
+// Los errores del framework sin cuerpo (ruta inexistente, método no permitido,
 // tipo de contenido no soportado) también responden {codigo, mensaje} del catálogo (D2.1).
 app.UseStatusCodePages(async context =>
 {
@@ -166,7 +165,7 @@ app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 
-// S8 (REGLAS-MINIMAS H2): lo consulta Consul para saber si esta instancia puede atender.
+// H2: lo consulta Consul para saber si esta instancia puede atender.
 // Comprueba la base y el broker; responde 503 si alguno falla, con el cuerpo común de H2
 // (sin descripciones ni excepciones). Público a propósito: Consul le pega directo, sin token.
 app.MapHealthChecks("/health", new HealthCheckOptions
