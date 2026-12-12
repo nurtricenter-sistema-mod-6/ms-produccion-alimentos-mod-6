@@ -355,7 +355,7 @@ sequenceDiagram
     participant H as EntregarALogisticaCommandHandler
     participant R as Réplica (PacienteCatering, DireccionEntregaDia)
     participant DB as SQL Server
-    participant Rel as OutboxPublisherBackgroundService
+    participant Rel as ProcesadorOutbox (cada 3 s)
     participant MQ as RabbitMQ
     C->>API: POST /api/paquetes/{id}/entregar
     API->>H: EntregarALogisticaCommand
@@ -364,9 +364,9 @@ sequenceDiagram
     H->>R: contrato (si no hay: 409 CONTRATO_PENDIENTE)
     H->>DB: SaveChanges (estado del paquete + fila de OutboxMessages)
     API-->>C: 200 PaqueteDto
-    Rel->>DB: lee pendientes (ProcesadoEn nulo, lote de 20)
+    Rel->>DB: hasta 20 pendientes con UPDLOCK, READPAST (una transacción)
     Rel->>MQ: paquetes.listos (publisher confirms, messageId = Id de la fila)
-    Rel->>DB: marca ProcesadoEn
+    Rel->>DB: marca ProcesadoEn (o Intentos/UltimoError; FallidoEn al décimo) y commit
 ```
 
 ### 12.3 Cancelar una orden
@@ -416,7 +416,7 @@ SQL Server vía EF Core 8 (`NurTricenterDbContext`, reintentos de conexión: 10 
 | `OrdenItems` | `Id`, FK `OrdenProduccionId` | Receta, cantidades requerida y preparada |
 | `Paquetes` | `Id` | `PacienteId`, `OrdenId` (sin FK), `Fecha`, `Estado` (texto, 30), `Etiqueta_NombrePaciente` (200), `Etiqueta_DireccionEntrega` (300), `Etiqueta_NumeroId` (50), los tres nulos si están pendientes |
 | `Porciones` | `Id`, FK `PaqueteId` | Receta, `Cantidad` decimal(10,2), `EstaEnvasada` |
-| `OutboxMessages` | `Id` | `Tipo`, `RoutingKey`, `Payload`, `OcurridoEn`, `ProcesadoEn` (índice en `ProcesadoEn`) |
+| `OutboxMessages` | `Id` | `Tipo`, `RoutingKey`, `Payload`, `OcurridoEn`, `ProcesadoEn`, `Intentos` (`DEFAULT 0`), `UltimoError` (500), `FallidoEn` (índice en `(ProcesadoEn, FallidoEn, OcurridoEn)`) |
 | `EventosProcesados` (inbox) | `MessageId` (100) | `RoutingKey`, `Payload`, `RecibidoEn` |
 | `PacientesCatering` | `PacienteId` | Réplica: contrato, nombre, CI, dirección por defecto |
 | `DireccionesEntregaDia` | (`PacienteId`, `Fecha`) | Réplica: dirección del día |
@@ -435,6 +435,7 @@ SQL Server vía EF Core 8 (`NurTricenterDbContext`, reintentos de conexión: 10 
 | `20261029030209_IntegracionModulo5` | Inbox y réplica de catering (`EventosProcesados`, `PacientesCatering`, `DireccionesEntregaDia`) |
 | `20261112115744_FechasAuditoria` | `FechaCreacion`/`FechaModificacion` en las cuatro tablas, rellenando las filas existentes con `SWITCHOFFSET(SYSDATETIMEOFFSET(), '-04:00')` |
 | `20261112120503_CorteD1YReplicaPlanes` | `OrdenesProd.Origen`, `EncargadoCocinaId` y los tres campos de la etiqueta admiten `null`, índice `UX_OrdenesProd_Fecha_Corte`, tablas de la réplica del plan |
+| `20261212193425_OutboxTopeDeIntentos` | Columnas `Intentos`, `UltimoError` y `FallidoEn` de `OutboxMessages`; el índice pasa a `(ProcesadoEn, FallidoEn, OcurridoEn)` |
 
 **Concurrencia.** No hay token de concurrencia optimista (`rowversion`) en los agregados. Una `DbUpdateConcurrencyException` se traduce a 409 `CONFLICTO_DE_CONCURRENCIA`, pero el modelo no la produce por sí mismo salvo que el proveedor la lance.
 
@@ -443,7 +444,7 @@ SQL Server vía EF Core 8 (`NurTricenterDbContext`, reintentos de conexión: 10 
 | Capa | Proyecto | Qué cubre |
 |---|---|---|
 | Unitarias | `MsProduccionAlimentos.Tests` | Dominio (agregados, `Etiqueta`, ids vacíos, corte), handlers de Application con dobles, arquitectura de capas (`CapasTests`) |
-| Integración | `MsProduccionAlimentos.IntegrationTests` | API real con `WebApplicationFactory` y SQL Server 2022 en Testcontainers: respuestas 200, errores, roles, health, auditoría, corte D-1 con inbox (`CorteIntegrationTests`), outbox de `orden.cancelada` (`OutboxIntegrationTests`) |
+| Integración | `MsProduccionAlimentos.IntegrationTests` | API real con `WebApplicationFactory` y SQL Server 2022 en Testcontainers: respuestas 200, errores, roles, health, auditoría, corte D-1 con inbox (`CorteIntegrationTests`), outbox de `orden.cancelada` (`OutboxIntegrationTests`) y su relay (`OutboxRelayIntegrationTests`: tope de intentos, broker caído y dos relays concurrentes) |
 | Contrato | `MsProduccionAlimentos.ContractTests` | `EventosConsumidosContractTests`: tests xUnit (sin Pact) que pasan a cada manejador el payload con la forma que publica el productor, al menos uno por evento consumido con efecto. `EventosPublicadosContractTests`: serializa `paquetes.listos` y `orden.cancelada` con `JsonEventos.Opciones`, como el outbox, y compara los campos con el catálogo de eventos §5 y el payload que documenta logística |
 
 Cómo correrlas (desde la raíz del repositorio):
@@ -472,7 +473,7 @@ dotnet test MsProduccionAlimentos.ContractTests      # contrato de los eventos c
 | Réplica del plan, foto completa | `PlanNutricionalActualizadoManejador.cs`, `ReplicaPlanesStore.cs` | `PlanActualizado_DosVeces_ReemplazaLaFotoCompleta` |
 | M7 — decimal sin separador de miles | `PayloadJson.Decimal` | `PlanNutricionalActualizado_CantidadConSeparadorDeMiles_IncumpleElContrato` |
 | M3 — contrato violado a la DLQ | `ProcesadorEventosIntegracion.cs` | `Corte_SinEntregas_VaALaDlqSinEfecto`, `Corte_FechaIlegible_VaALaDlqSinEfecto` |
-| M4 — outbox | `EfOutboxWriter.cs`, `CancelarOrdenCommandHandler.cs`, `EntregarALogisticaCommandHandler.cs` | `CancelarOrdenCommandHandlerTests.cs`, `EntregarALogisticaCommandHandlerTests.cs` (encolan en el outbox); `OutboxIntegrationTests.cs` (integración contra SQL Server: `CancelarOrden_GuardaLaOrdenCanceladaYUnaFilaPendienteDeOrdenCanceladaEnElOutbox`, `CancelarOrden_SinMotivo_Retorna400YNoEscribeEnElOutbox`). No hay test que publique a un broker real: el relay queda apagado en los tests |
+| M4 — outbox | `EfOutboxWriter.cs`, `CancelarOrdenCommandHandler.cs`, `EntregarALogisticaCommandHandler.cs` | `CancelarOrdenCommandHandlerTests.cs`, `EntregarALogisticaCommandHandlerTests.cs` (encolan en el outbox); `OutboxIntegrationTests.cs` (integración contra SQL Server: `CancelarOrden_GuardaLaOrdenCanceladaYUnaFilaPendienteDeOrdenCanceladaEnElOutbox`, `CancelarOrden_SinMotivo_Retorna400YNoEscribeEnElOutbox`); `OutboxRelayIntegrationTests.cs` (el ciclo de `ProcesadorOutbox` con un publicador falso). No hay test que publique a un broker real: el relay en segundo plano queda apagado en los tests |
 | M5 — inbox atómico | `ProcesadorEventosIntegracion.cs` | `Corte_MismoMensajeReentregado_NoDuplicaLaOrden` |
 | A2 — capas | `Infrastructure/Queries/` | `CapasTests.cs` |
 | A5 — 200 con recurso | Controladores | `RespuestasIntegrationTests.cs` |
@@ -559,7 +560,7 @@ Solo las vigentes.
 | Topología RabbitMQ | Exchange topic durable `nurtricenter.events`; cola durable `ms-produccion.eventos`, enlazada a las routing keys de los manejadores registrados (10); `prefetch` 10 | M1 |
 | DLX y DLQ | Exchange directo `nurtricenter.events.dlx`; cola `ms-produccion.eventos.dlq` enlazada con la routing key `ms-produccion.eventos`; la cola principal declara `x-dead-letter-exchange` y `x-dead-letter-routing-key` | M2 |
 | Reintento y DLQ | Un fallo no clasificado se reintenta **una vez** (`BasicNack` con reencolado, tras 1 s); si ya era una reentrega, va a la DLQ. `JsonException`, `FormatException`, `ArgumentException`, `DomainException` y un mensaje sin manejador van directo a la DLQ (`BasicReject` sin reencolar) | M3 |
-| Outbox | `EfOutboxWriter` agrega la fila al mismo `DbContext` que el agregado; se guarda en el mismo `SaveChanges`. `OutboxPublisherBackgroundService` (cada 3 s, lote de 20) publica con publisher confirms (`WaitForConfirmsOrDie`, 5 s) y marca `ProcesadoEn`; `message_id` es el `Id` de la fila | M4 |
+| Outbox | `EfOutboxWriter` agrega la fila al mismo `DbContext` que el agregado; se guarda en el mismo `SaveChanges`. `OutboxPublisherBackgroundService` ejecuta cada 3 s un ciclo de `ProcesadorOutbox`: dentro de la estrategia de ejecución de EF (hay `EnableRetryOnFailure`) abre una transacción, toma hasta 20 pendientes (`ProcesadoEn` y `FallidoEn` nulos) por `OcurridoEn` con `UPDLOCK, READPAST, ROWLOCK` (con varias réplicas cada fila la publica una sola), publica con publisher confirms (`WaitForConfirmsOrDie`, 5 s) y marca `ProcesadoEn`. Con el broker caído (`AsegurarConexion`) no cuenta intentos; si una fila falla con el broker disponible suma un intento y corta el lote; al décimo marca `FallidoEn` y sigue con la siguiente. `message_id` es el `Id` de la fila | M4 |
 | Inbox | `EventosProcesados` por `MessageId` (propiedad AMQP o, si falta, SHA-256 de routing key + cuerpo); el efecto y la fila del inbox se guardan en un solo `SaveChanges`; además los manejadores son idempotentes | M5, M6 |
 | Estilo de serialización | Publica camelCase; consume snake_case y camelCase | M7 |
 | Eventos sin consumidor | `orden.cancelada` es informativo; los cuatro eventos de bitácora son solo log aquí | M8 |

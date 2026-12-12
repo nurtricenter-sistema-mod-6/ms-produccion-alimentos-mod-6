@@ -106,7 +106,7 @@ Un error de negocio usa siempre su código propio (`ErroresProduccion`), nunca u
 - M1: un exchange topic durable `nurtricenter.events`; routing keys `<entidad>.<participio>` en snake_case; una cola `<servicio>.eventos`.
 - M2: DLX `nurtricenter.events.dlx` y una cola `<cola>.dlq`; nada se descarta.
 - M3: un fallo transitorio se reintenta una vez y después va a la DLQ; un payload que viola el contrato va directo a la DLQ.
-- M4: el Outbox se escribe en la misma transacción que el agregado; un relay publica con publisher confirms; `message_id` es el Id de la fila.
+- M4: el Outbox se escribe en la misma transacción que el agregado; un relay publica con publisher confirms; `message_id` es el Id de la fila. El relay toma las filas con bloqueo de fila que salta las bloqueadas (cada fila la publica una sola réplica) y aparta una fila (`FallidoEn`) tras 10 intentos fallidos con el broker disponible; una caída del broker no cuenta intentos.
 - M5: el Inbox (`message_id`) se guarda en la misma transacción que el efecto. M6: además, los manejadores son idempotentes.
 - M7: Ids UUID en texto, fechas `YYYY-MM-DD`, decimales como texto (las coordenadas, como número). Cada evento conserva el estilo de su productor (.NET camelCase, Python snake_case) y los consumidores toleran los dos.
 - M8: todo evento publicado tiene un consumidor con efecto o está marcado como informativo.
