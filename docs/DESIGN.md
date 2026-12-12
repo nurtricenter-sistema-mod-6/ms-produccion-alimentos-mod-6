@@ -566,7 +566,7 @@ Solo las vigentes.
 | Eventos sin consumidor | `orden.cancelada` es informativo; los cuatro eventos de bitácora son solo log aquí | M8 |
 | Reconexión | El consumidor reintenta cada 5 s si el broker cae; el publicador descarta el canal roto y reconecta en el siguiente intento | — |
 | JWT | El servicio revalida el token del gateway (`Jwt:Secret`, `Issuer`, `Audience`, 30 s de tolerancia, `RoleClaimType = rol`); `FallbackPolicy` autenticada; roles por endpoint | S2, S3, S6, S8 |
-| Consul | `ServiceRegistration` se registra al arrancar con nombre `produccion`, health check HTTP a `/health` cada 10 s y baja tras 1 min crítico; se da de baja al apagar | H1 |
+| Consul | `ServiceRegistration` se registra al arrancar con nombre `produccion`, health check HTTP a `/health` cada 5 s (espera de 3 s; R-12) y baja tras 1 min crítico; se da de baja al apagar | H1 |
 | `/health` | Base de datos y broker; 503 si alguno falla | H2 |
 | Reloj y zona | `TimeProvider` inyectable; `ZonaNegocio` convierte a `America/La_Paz` (con respaldo de UTC-4 fijo si no hay base IANA); las fechas de auditoría salen con `-04:00`. No hay lógica que lea «hoy» (§19, punto 6) | D7, D8 |
 | Errores y respuestas | `{codigo, mensaje}`, 200 con recurso, 400 para no encontrado, camelCase | D2, D2.1, A5 |
