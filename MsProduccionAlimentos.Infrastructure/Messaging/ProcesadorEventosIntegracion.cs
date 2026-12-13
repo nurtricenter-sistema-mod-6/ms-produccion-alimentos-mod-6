@@ -53,7 +53,7 @@ public sealed class ProcesadorEventosIntegracion
         // del manejador: los eventos que emita al outbox lo heredan.
         var id = ContextoDeCorrelacion.EsValido(correlationId) ? correlationId! : ContextoDeCorrelacion.ValidoONuevo(messageId);
         using (ContextoDeCorrelacion.Establecer(id))
-        using (_logger.BeginScope(new Dictionary<string, object> { ["CorrelationId"] = id }))
+        using (_logger.BeginScope("CorrelationId:{CorrelationId}", id))
         {
             return await ProcesarEnContextoAsync(routingKey, json, messageId, reentregado, cancellationToken);
         }
