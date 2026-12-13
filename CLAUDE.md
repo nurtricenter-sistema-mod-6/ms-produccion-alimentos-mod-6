@@ -11,7 +11,7 @@ y sus reglas propias.
 | `CLAUDE.md` (este) | Reglas comunes del sistema (G, A, D, M, S, H, K) y forma de trabajo |
 | `docs/DESIGN.md` | Cómo está hecho el servicio hoy: dominio, invariantes, eventos, API, errores, persistencia, desviaciones (21 secciones) |
 | `README.md` | Resumen operativo: roles, respuestas, errores, eventos consumidos, tests |
-| `INCOHERENCIAS.md` | Registro de contradicciones. No existe hasta que se registra la primera (§6) |
+| `INCOHERENCIAS.md` (raíz del monorepo) | Registro global de contradicciones. No existe hasta que se registra la primera (§6) |
 
 - El código es la verdad cuando un documento lo contradice (G3): se corrige uno de los dos, nunca quedan distintos.
 - Un contrato de evento cambia primero en el catálogo de eventos del sistema, después en el productor y por último en los consumidores (G2).
@@ -26,6 +26,7 @@ y sus reglas propias.
 | Cola | `ms-produccion.eventos`, DLQ `ms-produccion.eventos.dlq` |
 | Consume con efecto | `entregas_del_dia.confirmadas` (corte D-1, catering), `plan_nutricional.actualizado`, `servicio.contratado`, `calendario.creado`, `direccion_entrega.cambiada`, `contrato.anulado` |
 | Consume solo bitácora | `paciente.registrado`, `dia_sin_entrega.marcado`, `calendario.cancelado`, `calendario.completado` |
+| No consume | `contrato.cancelado`: catering cancela desde hoy + 2 días, antes del corte D-1 de esas fechas (R-5, `DESIGN.md` §18) |
 | Publica | `paquetes.listos` (para logística) y `orden.cancelada` (informativo), camelCase, por Outbox |
 | Agregados | `OrdenProduccion` (ítems) y `Paquete` (porciones y etiqueta) |
 
@@ -75,7 +76,7 @@ Las migraciones se aplican solas al arrancar. La infraestructura común (Consul,
 
 **DDD (D).**
 - D1: invariantes dentro del agregado, antes de mutar, citando su código. Ningún setter público.
-- D2: todo fallo de negocio esperable responde 400 o 409, nunca 500. **Nunca `Parse`, siempre `TryParse`** con lo que llega de afuera (cuerpo, ruta, query, payload de evento, configuración); se admiten la configuración leída al arrancar que detiene el servicio y las conversiones de EF (`HasConversion`) de valores que escribió el propio servicio. Id mal formado o vacío ⇒ 400 `ID_INVALIDO`; id bien formado que no existe ⇒ **400** `<ENTIDAD>_NO_ENCONTRADO`; 404 solo para un path que no existe (sin restricciones `:guid` en las rutas). Un código único por error de negocio, con mensaje en español con tilde. No se usa 422.
+- D2: todo fallo de negocio esperable responde 400 o 409, nunca 500; en .NET se lanza `DomainException(Error)`. **Nunca `Parse`, siempre `TryParse`** con lo que llega de afuera (cuerpo, ruta, query, payload de evento, configuración); se admiten la configuración leída al arrancar que detiene el servicio y las conversiones de EF (`HasConversion`) de valores que escribió el propio servicio. Id mal formado o vacío ⇒ 400 `ID_INVALIDO`; id bien formado que no existe (ruta o cuerpo) ⇒ **400** `<ENTIDAD>_NO_ENCONTRADO`, salvo que sea la réplica de otro BC que todavía puede no haber llegado: responde el código de la invariante (aquí, 409 `CONTRATO_PENDIENTE`, `DATOS_PACIENTE_PENDIENTES`, `DIRECCION_PENDIENTE`); 404 solo para un path que no existe (sin restricciones `:guid` en las rutas); dentro del prefijo del gateway, un path o método no declarado cae en la ruta comodín solo-admin (403). Un código único por error de negocio, con mensaje en español con tilde. No se usa 422.
 - D3: un agregado por transacción; lo que toca a otro viaja por evento.
 - D4: cada regla del caso de estudio vive solo en su BC dueño. Este es dueño de la producción el día anterior con las entregas confirmadas y de la etiqueta del paquete.
 - D5: todo cambio de estado que otro BC necesita conocer emite un evento.
@@ -105,16 +106,16 @@ Un error de negocio usa siempre su código propio (`ErroresProduccion`), nunca u
 **Mensajería (M).**
 - M1: un exchange topic durable `nurtricenter.events`; routing keys `<entidad>.<participio>` en snake_case; una cola `<servicio>.eventos`.
 - M2: DLX `nurtricenter.events.dlx` y una cola `<cola>.dlq`; nada se descarta.
-- M3: un fallo transitorio se reintenta una vez y después va a la DLQ; un payload que viola el contrato va directo a la DLQ.
+- M3: un fallo transitorio (incluida una carrera de concurrencia) se reintenta una vez y después va a la DLQ; un payload que viola el contrato o que rechaza una regla de negocio (`DomainException`) va directo a la DLQ.
 - M4: el Outbox se escribe en la misma transacción que el agregado; un relay publica con publisher confirms; `message_id` es el Id de la fila. El relay toma las filas con bloqueo de fila que salta las bloqueadas (cada fila la publica una sola réplica) y aparta una fila (`FallidoEn`) tras 10 intentos fallidos con el broker disponible; una caída del broker no cuenta intentos.
 - M5: el Inbox (`message_id`) se guarda en la misma transacción que el efecto. M6: además, los manejadores son idempotentes.
 - M7: Ids UUID en texto, fechas de negocio `YYYY-MM-DD` (los instantes de auditoría, timestamp ISO 8601), decimales como texto (las coordenadas, como número). Cada evento conserva el estilo de su productor (.NET camelCase, Python snake_case) y los consumidores toleran los dos.
 - M8: todo evento publicado tiene un consumidor con efecto o está marcado como informativo.
 
 **Seguridad (S).**
-- S1: el gateway es la única entrada pública. S2: el servicio vuelve a validar el JWT, con autenticación activada por defecto.
-- S3: cada endpoint declara sus roles. S4: con rol `paciente`, se comprueba la pertenencia por el claim `paciente_id` (aquí no aplica: ningún endpoint es de paciente).
-- S6: secreto, issuer y audience salen de `JWT_SECRET`, `JWT_ISSUER`, `JWT_AUDIENCE`, sin valores por defecto: salen del `.env` (no versionado; `.env.example` con marcadores) junto con las credenciales de RabbitMQ y de la base, y el servicio o el compose no arrancan si falta uno (R-8). Solo `appsettings.Development.json` y los tests (`TokenDePrueba.Secreto`) llevan un secreto.
+- S1: el gateway es la única entrada pública; el puerto 5234 solo se publica en el compose de desarrollo y la demo se hace por `:5000`. S2: el servicio vuelve a validar el JWT, con autenticación activada por defecto.
+- S3: cada endpoint declara sus roles (un `[Authorize]` sin roles solo en lecturas listadas como «cualquier usuario autenticado»; aquí no hay). S4: con rol `paciente`, se comprueba la pertenencia por el claim `paciente_id` (aquí no aplica: ningún endpoint es de paciente).
+- S6: secreto, issuer y audience salen de `JWT_SECRET`, `JWT_ISSUER`, `JWT_AUDIENCE`, sin valores por defecto: salen del `.env` (no versionado; `.env.example` con marcadores) junto con las credenciales de RabbitMQ y de la base, y el servicio o el compose no arrancan si falta uno (R-8). Solo `appsettings.Development.json` y los tests (`TokenDePrueba.Secreto`) llevan un secreto. Las credenciales de RabbitMQ tampoco tienen valor por defecto: con `RabbitMq:Habilitado=true`, sin `RabbitMq:UserName`/`Password` el servicio no arranca (`CredencialesRabbitMqTests`); `guest`/`guest` solo en `appsettings.Development.json`.
 - S8: `FallbackPolicy` autenticada, solo `/health` es anónimo; un token con más de un `rol` no tiene ninguno (403 `ACCESO_DENEGADO`).
 
 **Descubrimiento y salud (H).** H1: registro en Consul con el nombre que usa el gateway (cada instancia lo comprueba periódicamente y lo rehace si Consul lo perdió, R-1) y check HTTP a `/health`. H2: `/health` comprueba base y broker y responde 200 o 503 con `{"estado","componentes":[{"nombre","estado"}]}`, sin descripciones ni excepciones. H3 (DEBERÍA): `X-Correlation-Id` de punta a punta. Se acepta si cumple `^[A-Za-z0-9._-]{1,64}$`; si falta o no cumple, se genera un GUID (nunca se rechaza la petición) y se devuelve en toda respuesta, también en los errores. Cada fila de outbox guarda `CorrelationId` (el del contexto; sin contexto, uno nuevo) y el relay lo publica como propiedad AMQP `correlation_id` (una fila anterior sin valor sale con su `message_id`). El consumidor toma `correlation_id` del mensaje (si falta, su `message_id`) como contexto del manejador: los eventos que emite lo heredan. Un job programado que escribe en el outbox abre un id nuevo por ejecución (aquí no hay). Los logs de la petición y del mensaje lo incluyen (scope `CorrelationId`).
@@ -140,7 +141,7 @@ Si dos fuentes se contradicen (documento contra documento, o documento contra c�
 
 1. Pará: no la resuelvas por tu cuenta ni elijas la opción que te parezca mejor.
 2. No escribas código que dependa del punto en disputa; si podés avanzar con otra parte, seguí y dejalo aislado.
-3. Registrala con `/incoherencia <descripción>`: crea `INCOHERENCIAS.md` en la raíz de este repositorio si todavía no existe y agrega la entrada `INC-<n>` con estado `ABIERTA`.
+3. Registrala con `/incoherencia <descripción>`: crea el `INCOHERENCIAS.md` global de la raíz del monorepo `api-integracion` (fuera del monorepo, el de la raíz de este repositorio) si todavía no existe y agrega la entrada `INC-<n>` con estado `ABIERTA`.
 4. Empezá la respuesta con `⚠ INC-<n>`, con las opciones y tu recomendación.
 5. Solo el usuario decide. Cuando decida, se anota su decisión y la entrada pasa a `RESUELTA`.
 

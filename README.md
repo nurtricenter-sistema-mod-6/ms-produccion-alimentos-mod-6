@@ -67,6 +67,9 @@ dotnet test MsProduccionAlimentos.ContractTests      # contrato de eventos, sin 
 dotnet test MsProduccionAlimentos.IntegrationTests   # SQL Server real con Testcontainers: necesita Docker
 ```
 
+La integración levanta `mcr.microsoft.com/mssql/server:2022-latest` y aplica las migraciones (nunca SQLite ni
+base en memoria). Qué cubre cada proyecto: `docs/DESIGN.md` §15.
+
 **5. CI/CD.** El pipeline corre los tests sin secretos y, para desplegar, inyecta como secretos del repositorio
 `JWT_SECRET`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD` y `PRODUCCION_DB_PASSWORD` (los mismos nombres del `.env`); `JWT_ISSUER` y
 `JWT_AUDIENCE` pueden ser variables comunes.
@@ -154,8 +157,7 @@ eventos que se emiten. Los logs llevan el scope `CorrelationId`.
 (`datetimeoffset`, propiedades sombra) que fija `NurTricenterDbContext.SaveChanges*` con el `TimeProvider`
 inyectado, en `America/La_Paz` (UTC-4). Un cambio en un item, una porción o la etiqueta actualiza también la
 fecha de modificación de su raíz. `GET /api/ordenes`, `GET /api/ordenes/{id}` y `GET /api/paquetes/{id}`
-devuelven `fechaCreacion` y `fechaModificacion` con `-04:00`. La migración `FechasAuditoria` rellenó las
-filas existentes con la hora de la base en UTC-4.
+devuelven `fechaCreacion` y `fechaModificacion` con `-04:00`.
 
 ## Eventos consumidos (cola `ms-produccion.eventos`)
 
@@ -167,7 +169,7 @@ decimal: un separador de miles (`"1,50"`, `"1,500.00"`) es una violación de con
 
 | Routing key | Productor | Efecto |
 |---|---|---|
-| `entregas_del_dia.confirmadas` | ms-catering (corte D-1) | Genera la orden de producción del día (`Origen = CORTE`) y un paquete por entrega (decisiones abajo) |
+| `entregas_del_dia.confirmadas` | ms-catering (corte D-1) | Genera la orden de producción del día (`Origen = CORTE`) y un paquete por entrega (ver «Corte D-1») |
 | `plan_nutricional.actualizado` | ms-plan-nutricional | Réplica local plan → días → recetas; cada evento reemplaza la foto completa |
 | `contrato.anulado` | ms-contratos (saga de contratación, catálogo de eventos §5.1) | Borra de la réplica `PacientesCatering` el contrato y el nombre y CI que llegaron con él; sin réplica o con otro contrato no hace nada |
 | `servicio.contratado` | ms-contratos | Réplica del contrato de catering, nombre y CI del paciente |
@@ -175,50 +177,19 @@ decimal: un separador de miles (`"1,50"`, `"1,500.00"`) es una violación de con
 | `direccion_entrega.cambiada` | ms-catering | Dirección del día y resolución de la dirección pendiente de los paquetes de ese día |
 | `paciente.registrado`, `dia_sin_entrega.marcado`, `calendario.cancelado`, `calendario.completado` | varios | Solo bitácora (informativos) |
 
-### Decisiones del corte D-1
+`contrato.cancelado` no se consume y `calendario.cancelado` no tiene efecto: catering cancela desde hoy + 2 días,
+antes del corte D-1 de esas fechas (R-5).
 
-- **Entrega sin recetas.** Sin `plan_nutricional_id`, o sin réplica del día (se busca por `fecha_entrega` y,
-  si el plan no trae fechas, por `numero_dia`), la entrega da un paquete `PendienteRecetas` sin porciones:
-  nunca se inventan recetas. Las demás aportan una porción por receta (con la cantidad del plan) y la orden
-  lleva un item por receta con el total de porciones. Un `plan_nutricional.actualizado` posterior no reescribe
-  órdenes ya generadas. Cocina carga las recetas a mano con `POST /api/paquetes/{id}/porciones`: la primera
-  porción pasa el paquete a `EnPreparacion` y desde ahí sigue el flujo normal (envasar, listo, entregar). La
-  orden no cambia.
-- **Dirección o datos pendientes.** Con `direccion_pendiente: true`, o sin nombre/CI en la réplica (un
-  calendario sin contrato no trae `servicio.contratado`), el paquete se produce y la etiqueta deja el dato en
-  `null` y lo marca (`direccionPendiente`, `datosPacientePendientes` en `GET /api/paquetes/{id}`).
-  `POST /api/paquetes/{id}/entregar` responde 409 `DIRECCION_PENDIENTE` o `DATOS_PACIENTE_PENDIENTES` hasta
-  que llega `direccion_entrega.cambiada` de ese paciente y fecha, o la réplica ya tiene nombre y CI: logística
-  nunca recibe un paquete sin nombre ni CI. Un `calendario.creado` con `direccion_pendiente: true` deja la
-  réplica sin dirección: el texto «Por definir» nunca se toma como dirección real.
-- **Contrato real en `paquetes.listos` (D6).** El `contratoCateringId` sale de la réplica, que lo llenan
-  `servicio.contratado`, `calendario.creado` (`contrato_id` de la saga) y `entregas_del_dia.confirmadas`
-  (`contrato_id` de cada entrega); un `contrato_id` en `null` no borra el que ya está, y `contrato.anulado`
-  sí lo borra. Sin contrato, `POST /api/paquetes/{id}/entregar` responde 409 `CONTRATO_PENDIENTE` y no se
-  publica nada: nunca se envía `Guid.Empty`, que logística rechaza por su invariante I14.
-- **Excepción vigente de D6 y K2.** Sin coordenadas, `paquetes.listos` lleva `(-17.7833, -63.1821)`; sin
-  zona, `"Sin zona"`; la ciudad es fija, `"Santa Cruz de la Sierra"`. Rige hasta que catering geolocalice
-  (`docs/DESIGN.md` §19).
-- **Una transacción.** Orden, paquetes, réplica e inbox se guardan juntos en el `SaveChanges` del consumidor.
-  Es una excepción justificada a «un agregado por transacción» (D3), igual que
-  `POST /api/ordenes/desde-pedidos`: el inbox exige que el efecto sea atómico (M5).
-- **Un corte por fecha.** Índice único filtrado `UX_OrdenesProd_Fecha_Corte` sobre `Fecha` donde
-  `Origen = 'CORTE'`. Un segundo corte de la misma fecha no hace nada, se registra en log y se confirma; si
-  dos llegan a la vez, la violación de ese índice se distingue de cualquier otro error de base, que sigue la
-  política normal de reintento y DLQ.
-- Un corte con `entregas` vacío o `fecha_entrega` ilegible viola el contrato y va a la DLQ.
+### Corte D-1
+
+Cada entrega del corte da un paquete. Sin recetas del plan queda `PendienteRecetas` y cocina las carga con
+`POST /api/paquetes/{id}/porciones`. Sin dirección, nombre, CI o contrato en la réplica, el paquete se produce
+igual y `POST /api/paquetes/{id}/entregar` responde 409 (`DIRECCION_PENDIENTE`, `DATOS_PACIENTE_PENDIENTES`,
+`CONTRATO_PENDIENTE`) hasta que llega el dato. Hay un solo corte por fecha (`UX_OrdenesProd_Fecha_Corte`).
+Sin coordenadas o zona, `paquetes.listos` lleva valores por defecto (excepción vigente de D6 y K2). Detalle y
+motivos: [`docs/DESIGN.md` §9](docs/DESIGN.md#9-integración-con-otros-contextos) y
+[§18](docs/DESIGN.md#18-decisiones-de-diseño).
 
 ## Migraciones
 
 Se aplican solas al arrancar. La lista completa está en `docs/DESIGN.md` §14.
-
-## Tests
-
-```
-dotnet test MsProduccionAlimentos.Tests              # unitarios (dominio, handlers, arquitectura)
-dotnet test MsProduccionAlimentos.IntegrationTests   # SQL Server real con Testcontainers: necesita Docker
-dotnet test MsProduccionAlimentos.ContractTests      # un test por evento consumido y publicado
-```
-
-Los tests de integración levantan un contenedor `mcr.microsoft.com/mssql/server:2022-latest` y aplican las
-migraciones (nunca SQLite ni base en memoria). El servicio no llama por HTTP a otros servicios (A4).

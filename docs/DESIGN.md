@@ -196,7 +196,8 @@ stateDiagram-v2
 
 - `EnPreparacion` existe en el enum pero ningún código lo asigna.
 - `Completar()` existe en el dominio y tiene test, pero **ningún comando ni endpoint lo invoca** (ver §19).
-- `Cancelar` solo se rechaza si la orden está `Completada`.
+- `Cancelar` solo se rechaza si la orden está `Completada` (§19, punto 4).
+- Una orden de corte en la que todas las entregas quedaron `PendienteRecetas` nace sin ítems; cargar porciones a mano en esos paquetes no le agrega ítems.
 
 **Paquete** (`EstadoPaquete`):
 
@@ -211,6 +212,10 @@ stateDiagram-v2
 ```
 
 `POST /api/paquetes/{id}/entregar` ejecuta `MarcarListo` y `EntregarALogistica` en la misma llamada: `Listo` no se observa por HTTP como estado estable. `AgregarPorcion` solo se acepta en `EnPreparacion` o `PendienteRecetas`.
+
+- Orden de las comprobaciones de `entregar` (`EntregarALogisticaCommandHandler`): completa nombre, CI y dirección desde la réplica; `MarcarListo` (`RECETAS_PENDIENTES`, `PORCIONES_SIN_ENVASAR`); `EntregarALogistica` (`DIRECCION_PENDIENTE`, `DATOS_PACIENTE_PENDIENTES`, `PAQUETE_NO_LISTO`); por último el contrato de la réplica (`CONTRATO_PENDIENTE`).
+- Un paquete `EnPreparacion` sin porciones (`POST /api/paquetes` sin cargar porciones) pasa `MarcarListo`: no hay porciones sin envasar.
+- Un paquete no tiene estado cancelado: ni la cancelación de su orden ni un evento de otro BC lo cambian (§19, punto 5).
 
 ## 8. Eventos de dominio y políticas
 
@@ -238,11 +243,13 @@ Catálogo completo y campos: catálogo de eventos del sistema (§5). Aquí solo 
 |---|---|---|
 | `entregas_del_dia.confirmadas` | `EntregasDelDiaConfirmadasManejador` | Corte D-1: ver abajo. |
 | `plan_nutricional.actualizado` | `PlanNutricionalActualizadoManejador` | Reemplaza la foto completa de la réplica del plan (`ReplicaPlanesStore.ReemplazarPlanAsync`: borra días y recetas anteriores, inserta los nuevos). No reescribe órdenes ya generadas. Una cantidad de receta ≤ 0 o ilegible viola el contrato. |
-| `servicio.contratado` | `ServicioContratadoManejador` | Si `tipoServicio` es `CATERING`, guarda contrato, nombre y CI en `PacienteCatering`; otro tipo se ignora. |
+| `servicio.contratado` | `ServicioContratadoManejador` | Si `tipoServicio` es `CATERING`, guarda contrato, nombre y CI en `PacienteCatering` (un nombre o CI ausente no borra el que ya está); otro tipo (`ASESORAMIENTO`) se ignora. |
 | `calendario.creado` | `CalendarioCreadoManejador` | Guarda la dirección por defecto; con `direccion_pendiente: true` la deja vacía (el texto «Por definir» no se toma como dirección); un `contrato_id` `null` no borra el que ya está. |
 | `direccion_entrega.cambiada` | `DireccionEntregaCambiadaManejador` | Guarda la dirección del día y resuelve `DireccionPendiente` de los paquetes de ese paciente y fecha. |
-| `contrato.anulado` | `ContratoAnuladoManejador` (saga de contratación, catálogo de eventos §5.1) | Si la réplica existe y tiene ese contrato, borra contrato, nombre y CI (conserva la dirección); si no, no hace nada (idempotente). |
-| `paciente.registrado`, `dia_sin_entrega.marcado`, `calendario.cancelado`, `calendario.completado` | `BitacoraEventoManejador` | Solo log; el payload queda en el inbox (M8: informativos para este servicio). |
+| `contrato.anulado` | `ContratoAnuladoManejador` (saga de contratación, catálogo de eventos §5.1) | Si la réplica existe y tiene ese contrato, borra contrato, nombre y CI (conserva la dirección); si no, no hace nada (idempotente). No toca paquetes ya producidos: su `entregar` responde 409 `CONTRATO_PENDIENTE`. |
+| `paciente.registrado`, `dia_sin_entrega.marcado`, `calendario.cancelado`, `calendario.completado` | `BitacoraEventoManejador` (registrado en `Infrastructure/DependencyInjection.cs`) | Solo log; el payload queda en el inbox (M8: informativos para este servicio). `calendario.cancelado` no tiene efecto a propósito (§18). |
+
+`contrato.cancelado` no se enlaza a la cola: no hay manejador (§18).
 
 **Corte D-1 (`entregas_del_dia.confirmadas`)**, en un único `SaveChanges` junto con el inbox (M5):
 
@@ -445,7 +452,7 @@ SQL Server vía EF Core 8 (`NurTricenterDbContext`, reintentos de conexión: 10 
 | Capa | Proyecto | Qué cubre |
 |---|---|---|
 | Unitarias | `MsProduccionAlimentos.Tests` | Dominio (agregados, `Etiqueta`, ids vacíos, corte), handlers de Application con dobles, arquitectura de capas (`CapasTests`) |
-| Integración | `MsProduccionAlimentos.IntegrationTests` | API real con `WebApplicationFactory` y SQL Server 2022 en Testcontainers: respuestas 200, errores, roles, health, auditoría, corte D-1 con inbox (`CorteIntegrationTests`), outbox de `orden.cancelada` (`OutboxIntegrationTests`) y su relay (`OutboxRelayIntegrationTests`: tope de intentos, broker caído, dos relays concurrentes y `correlation_id` publicado), correlation id H3 (`Correlacion/`: cabecera HTTP, fila del outbox, herencia en el consumo y `ContextoDeCorrelacion`) |
+| Integración | `MsProduccionAlimentos.IntegrationTests` | API real con `WebApplicationFactory` y SQL Server 2022 en Testcontainers: respuestas 200, errores, roles, health, auditoría, corte D-1 con inbox (`CorteIntegrationTests`), outbox de `orden.cancelada` (`OutboxIntegrationTests`) y su relay (`OutboxRelayIntegrationTests`: tope de intentos, broker caído, dos relays concurrentes y `correlation_id` publicado), correlation id H3 (`Correlacion/`: cabecera HTTP, fila del outbox, herencia en el consumo y `ContextoDeCorrelacion`), mantenedor del registro en Consul con un agente falso (`ServiceDiscovery/MantenedorDeRegistroTests`) y arranque sin `Jwt:Secret` (`Seguridad/SecretoJwtTests`) |
 | Contrato | `MsProduccionAlimentos.ContractTests` | `EventosConsumidosContractTests`: tests xUnit (sin Pact) que pasan a cada manejador el payload con la forma que publica el productor, al menos uno por evento consumido con efecto. `EventosPublicadosContractTests`: serializa `paquetes.listos` y `orden.cancelada` con `JsonEventos.Opciones`, como el outbox, y compara los campos con el catálogo de eventos §5 y el payload que documenta logística |
 
 Cómo correrlas (desde la raíz del repositorio):
@@ -459,7 +466,7 @@ dotnet test MsProduccionAlimentos.ContractTests      # contrato de los eventos c
 - Stack: xUnit, Moq, Testcontainers.MsSql 4.15.0, `Microsoft.AspNetCore.Mvc.Testing`. Sin FluentAssertions. `MsProduccionAlimentos.ContractTests.csproj` referencia PactNet 5.0.0, pero ningún test lo usa (§19, punto 11).
 - La integración usa una base real (nunca en memoria ni SQLite). El `TimeProvider` se reemplaza por un reloj fijo (`RelojFijo`) y `RabbitMq:Habilitado=false`; el consumo se prueba llamando a `ProcesadorEventosIntegracion` directamente, sin broker.
 - Pact: no hay. Sin HTTP síncrono entre servicios (A4).
-- Regla de cobertura: K4 (un test por invariante, un test de contrato por evento consumido o publicado, outbox e inbox con integración). No hay umbral numérico de cobertura configurado (no verificado).
+- Regla de cobertura: K4 (un test por invariante, un test de contrato por evento consumido o publicado, outbox e inbox con integración). Los tres proyectos referencian `coverlet.collector` sin umbral de cobertura configurado.
 
 ## 16. Trazabilidad
 
@@ -483,6 +490,9 @@ dotnet test MsProduccionAlimentos.ContractTests      # contrato de los eventos c
 | S3/S8 — roles y varios `rol` ⇒ 403 | `Roles.cs`, `Program.cs` | `RolesIntegrationTests.cs` (`ListarOrdenes_TokenConVariosRoles_Retorna403`, `ObtenerPaquete_RolRepartidor_Retorna200`) |
 | H2 — `/health` | `Salud/*`, `RespuestaSalud.cs` | `HealthIntegrationTests.cs` |
 | D7, D8 — auditoría en `-04:00` | `Auditoria.cs`, `ZonaNegocio.cs` | `FechasAuditoriaIntegrationTests.cs` |
+| H1 (R-1) — registro en Consul que se rehace | `MantenedorDeRegistro.cs`, `ServiceRegistration.cs` | `MantenedorDeRegistroTests.cs` (`Si_Consul_pierde_el_registro_la_instancia_se_vuelve_a_registrar`, `Si_el_registro_sigue_vigente_no_se_vuelve_a_registrar`, `Consul_caido_mas_de_30_intentos_no_detiene_el_registro`) |
+| S6 (R-8) — sin secreto no arranca | `Program.cs` | `SecretoJwtTests.cs` (`Sin_Jwt_Secret_el_servicio_no_arranca`) |
+| S6 (R-8) — sin credenciales de RabbitMQ no arranca | `Program.cs` | `CredencialesRabbitMqTests.cs` (`Sin_credenciales_de_RabbitMq_el_servicio_no_arranca`) |
 
 ## 17. Guía de ejecución
 
@@ -496,6 +506,7 @@ dotnet test MsProduccionAlimentos.ContractTests      # contrato de los eventos c
 | `RabbitMq__Habilitado` | `false` apaga relay y consumidor (tests) | `true` |
 | `Jwt__Secret`, `Jwt__Issuer`, `Jwt__Audience` | Validación del JWT del gateway | `JWT_SECRET`, `JWT_ISSUER=nurtricenter-gateway`, `JWT_AUDIENCE=nurtricenter-api` |
 | `ServiceDiscovery__ServiceDiscoveryAddress`, `__Host`, `__Port`, `__ServiceId` | Consul | `http://consul:8500`, vacío (IP del contenedor), 8080, `produccion` |
+| `ServiceDiscovery__ReRegistroSegundos` | Cada cuánto el mantenedor comprueba el registro (R-1) | 10 (valor del código; no está en `appsettings.json` ni en el compose) |
 
 Falta `Jwt:Secret` ⇒ el servicio no arranca. Sin `ServiceDiscovery:Port` o `ServiceId`, el servicio arranca sin registrarse en Consul (lo avisa en el log). Con `RabbitMq:Habilitado=true`, falta `RabbitMq:UserName` o `Password` ⇒ el servicio tampoco arranca (S6, R-8; `CredencialesRabbitMqTests`). `appsettings.Development.json` trae `guest`/`guest` para `dotnet run`.
 
@@ -507,7 +518,7 @@ docker compose up -d --build
 
 `docker-compose.yml` levanta `produccion_db` (SQL Server 2022, puerto host 1434, volumen `produccion_sqlserver_data`) y `produccion_api` (puerto 5234). El sistema completo sale del `docker-compose.sistema.yml` del gateway.
 
-**Local.** `dotnet run --project MsProduccionAlimentos.Api` (perfil `http://localhost:5234`). `appsettings.json` apunta a LocalDB (`NurTricenter`), RabbitMQ y Consul en `localhost`. Las migraciones se aplican solas al arrancar; para generarlas: `dotnet ef migrations add <Nombre> -p MsProduccionAlimentos.Infrastructure -s MsProduccionAlimentos.Api`.
+**Local.** `dotnet run --project MsProduccionAlimentos.Api` (perfil `http://localhost:5234`, entorno `Development`). `appsettings.json` apunta a LocalDB (`NurTricenter`), RabbitMQ y Consul en `localhost`; `appsettings.Development.json` cambia la base a `localhost,1433` y trae el `Jwt:Secret` de desarrollo. Para usar la base del compose (host 1434) se exporta `ConnectionStrings__DefaultConnection` (ver `README.md`). Las migraciones se aplican solas al arrancar; para generarlas: `dotnet ef migrations add <Nombre> -p MsProduccionAlimentos.Infrastructure -s MsProduccionAlimentos.Api`.
 
 **Tokens.** El servicio no emite tokens: `POST /auth/login` del gateway. La prueba end-to-end del sistema (`pruebas/flujo-e2e.ps1`) y la colección Postman `NUR-TRICENTER-Defensa` viven en el repositorio del gateway.
 
@@ -526,6 +537,7 @@ docker compose up -d --build
 | Orden manual y orden de corte conviven en la misma fecha; el índice único solo cubre `CORTE` | Filtro `[Origen] = 'CORTE'` |
 | Un token con varios `rol` no tiene ninguno | Igual que el gateway (S8) |
 | Relay con lote de 20 y corte del lote ante el primer fallo | Conserva el orden de publicación |
+| Sin reacción a `contrato.cancelado` ni a `calendario.cancelado` (este último solo bitácora) | R-5: catering cancela desde hoy + 2 días, así que el corte D-1 de esas fechas todavía no ocurrió y no hay orden ni paquete que anular (catálogo de eventos §5) |
 
 ## 19. Desviaciones conocidas
 
@@ -537,13 +549,12 @@ Solo las vigentes.
 | 2 | **Zona y ciudad por defecto** en `paquetes.listos`: `"Sin zona"` cuando la entrega no trae zona y la ciudad fija `"Santa Cruz de la Sierra"`, como constantes de `EntregarALogisticaCommandHandler` (excepción documentada de D6 y K2). | Aceptada (decisión del usuario), con la misma vigencia que la fila 1 |
 | 3 | **`OrdenProduccion.Completar()` no tiene comando ni endpoint**, y `EstadoOrden.EnPreparacion` no se asigna nunca: una orden solo pasa de `Pendiente` a `Cancelada` por HTTP. | Abierta; el dominio y su test existen. Falta decidir quién completa la orden (no es una contradicción entre documentos: es una brecha del flujo) |
 | 4 | **`Cancelar` no tiene guarda de estado `Cancelada`**: cancelar dos veces publica dos `orden.cancelada`. `MarcarItemPreparado` tampoco valida el estado de la orden. | Observado en el código; sin test que lo fije |
-| 5 | **Cancelar una orden no cancela sus paquetes**; el servicio no consume `contrato.cancelado` ni `calendario.cancelado` (catálogo §4.2). | Abierta |
+| 5 | **Cancelar una orden no cancela sus paquetes**: siguen pudiéndose envasar y entregar a logística. | Abierta |
 | 6 | **D7:** `ZonaNegocio.Hoy(TimeProvider)` existe pero ninguna lógica lo usa (el servicio no calcula «hoy»). La fecha de `OrdenCancelada` sale del reloj inyectable. | Abierta, impacto bajo |
 | 7 | **Sin control de concurrencia optimista** en los agregados (§14). | Abierta |
 | 8 | **`Paquete.OrdenId` sin FK** y `POST /api/paquetes` no comprueba que la orden exista. | Abierta |
 | 9 | **`GET /api/ordenes` devuelve todas las órdenes** sin paginación. | Abierta |
-| 10 | ~~**`appsettings.json` y el compose traen un `Jwt:Secret` por defecto**~~ Resuelta el 2026-12-13 (R-8): `appsettings.json` no trae secreto, el compose exige `JWT_SECRET`, `RABBITMQ_*` y `PRODUCCION_DB_PASSWORD` del `.env` y `SecretoJwtTests` comprueba que sin `Jwt:Secret` no arranca. | Resuelta |
-| 11 | **K3 — dependencia muerta:** `MsProduccionAlimentos.ContractTests.csproj` referencia `PactNet` 5.0.0 y ningún test lo usa. | Abierta |
+| 10 | **K3 — dependencia muerta:** `MsProduccionAlimentos.ContractTests.csproj` referencia `PactNet` 5.0.0 y ningún test lo usa. | Abierta |
 
 ## 20. Fuera de alcance
 
@@ -553,7 +564,7 @@ Solo las vigentes.
 - Contratos y facturación: BC3.
 - Rutas, repartidores y evidencias de entrega: BC6.
 - Inventario de ingredientes, costos y trazabilidad de lotes: el caso de estudio y este servicio no los modelan.
-- Reacción a `contrato.cancelado` y `calendario.cancelado` (§19, punto 5).
+- Reacción a `contrato.cancelado` y `calendario.cancelado` (§18, R-5).
 
 ## 21. Integración del Módulo 5
 
