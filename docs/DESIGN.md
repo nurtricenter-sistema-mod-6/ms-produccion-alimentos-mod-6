@@ -500,7 +500,7 @@ dotnet test MsProduccionAlimentos.ContractTests      # contrato de los eventos c
 
 | Variable | Para qué | Valor por defecto (compose) |
 |---|---|---|
-| `ConnectionStrings__DefaultConnection` | SQL Server | `Server=produccion_db,1433;Database=NurTricenterProduccion;User Id=sa;Password=…` |
+| `ConnectionStrings__DefaultConnection` | SQL Server | Obligatoria, sin valor por defecto (S6): `Server=produccion_db,1433;Database=NurTricenterProduccion;User Id=sa;Password=…` |
 | `RabbitMq__HostName`, `__Port`, `__UserName`, `__Password` | Broker | `rabbitmq`, 5672, `RABBITMQ_USER`/`RABBITMQ_PASSWORD` del `.env` (obligatorias en el compose) |
 | `RabbitMq__Exchange`, `RabbitMq__Cola` | Topología | `nurtricenter.events`, `ms-produccion.eventos` |
 | `RabbitMq__Habilitado` | `false` apaga relay y consumidor (tests) | `true` |
@@ -518,7 +518,7 @@ docker compose up -d --build
 
 `docker-compose.yml` levanta `produccion_db` (SQL Server 2022, puerto host 1434, volumen `produccion_sqlserver_data`) y `produccion_api` (puerto 5234). El sistema completo sale del `docker-compose.sistema.yml` del gateway.
 
-**Local.** `dotnet run --project MsProduccionAlimentos.Api` (perfil `http://localhost:5234`, entorno `Development`). `appsettings.json` apunta a LocalDB (`NurTricenter`), RabbitMQ y Consul en `localhost`; `appsettings.Development.json` cambia la base a `localhost,1433` y trae el `Jwt:Secret` de desarrollo. Para usar la base del compose (host 1434) se exporta `ConnectionStrings__DefaultConnection` (ver `README.md`). Las migraciones se aplican solas al arrancar; para generarlas: `dotnet ef migrations add <Nombre> -p MsProduccionAlimentos.Infrastructure -s MsProduccionAlimentos.Api`.
+**Local.** `dotnet run --project MsProduccionAlimentos.Api` (perfil `http://localhost:5234`, entorno `Development`). `appsettings.json` apunta a RabbitMQ y Consul en `localhost`; `appsettings.Development.json` trae el `Jwt:Secret` y `guest`/`guest` de desarrollo. Ningún `appsettings*.json` trae la cadena de conexión (S6): `ConnectionStrings__DefaultConnection` es obligatoria (base del compose en el host, puerto 1434, con `PRODUCCION_DB_PASSWORD` del `.env`; ver `README.md`) y sin ella el servicio no arranca (`CadenaDeConexionTests`). Las migraciones se aplican solas al arrancar; para generarlas: `dotnet ef migrations add <Nombre> -p MsProduccionAlimentos.Infrastructure -s MsProduccionAlimentos.Api`.
 
 **Tokens.** El servicio no emite tokens: `POST /auth/login` del gateway. La prueba end-to-end del sistema (`pruebas/flujo-e2e.ps1`) y la colección Postman `NUR-TRICENTER-Defensa` viven en el repositorio del gateway.
 
