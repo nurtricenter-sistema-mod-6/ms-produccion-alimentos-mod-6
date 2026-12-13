@@ -491,7 +491,7 @@ dotnet test MsProduccionAlimentos.ContractTests      # contrato de los eventos c
 | Variable | Para qué | Valor por defecto (compose) |
 |---|---|---|
 | `ConnectionStrings__DefaultConnection` | SQL Server | `Server=produccion_db,1433;Database=NurTricenterProduccion;User Id=sa;Password=…` |
-| `RabbitMq__HostName`, `__Port`, `__UserName`, `__Password` | Broker | `rabbitmq`, 5672, `guest`/`guest` |
+| `RabbitMq__HostName`, `__Port`, `__UserName`, `__Password` | Broker | `rabbitmq`, 5672, `RABBITMQ_USER`/`RABBITMQ_PASSWORD` del `.env` (obligatorias en el compose) |
 | `RabbitMq__Exchange`, `RabbitMq__Cola` | Topología | `nurtricenter.events`, `ms-produccion.eventos` |
 | `RabbitMq__Habilitado` | `false` apaga relay y consumidor (tests) | `true` |
 | `Jwt__Secret`, `Jwt__Issuer`, `Jwt__Audience` | Validación del JWT del gateway | `JWT_SECRET`, `JWT_ISSUER=nurtricenter-gateway`, `JWT_AUDIENCE=nurtricenter-api` |
@@ -542,7 +542,7 @@ Solo las vigentes.
 | 7 | **Sin control de concurrencia optimista** en los agregados (§14). | Abierta |
 | 8 | **`Paquete.OrdenId` sin FK** y `POST /api/paquetes` no comprueba que la orden exista. | Abierta |
 | 9 | **`GET /api/ordenes` devuelve todas las órdenes** sin paginación. | Abierta |
-| 10 | **`appsettings.json` y el compose traen un `Jwt:Secret` por defecto** (`nurtricenter-secreto-compartido-2026`) sin exigir sobreescribirlo (S6 pide que salga de variables; aquí sale de variables con ese valor de respaldo). | Aceptada para la demo |
+| 10 | ~~**`appsettings.json` y el compose traen un `Jwt:Secret` por defecto**~~ Resuelta el 2026-12-13 (R-8): `appsettings.json` no trae secreto, el compose exige `JWT_SECRET`, `RABBITMQ_*` y `PRODUCCION_DB_PASSWORD` del `.env` y `SecretoJwtTests` comprueba que sin `Jwt:Secret` no arranca. | Resuelta |
 | 11 | **K3 — dependencia muerta:** `MsProduccionAlimentos.ContractTests.csproj` referencia `PactNet` 5.0.0 y ningún test lo usa. | Abierta |
 
 ## 20. Fuera de alcance

@@ -14,21 +14,69 @@ Diseño completo: [`docs/DESIGN.md`](docs/DESIGN.md). Reglas comunes y forma de 
 .NET 8, ASP.NET Core, MediatR 12.5.0 (CQRS), Entity Framework Core 8 sobre SQL Server, JWT (roles),
 RabbitMQ y Consul.
 
-## Cómo correrlo con Docker
+## Cómo levantarlo
 
-```
-docker build -t ms-produccion-alimentos .
-docker run -p 5234:8080 ms-produccion-alimentos
+Guía autosuficiente: sirve igual en el monorepo y con este servicio como repositorio propio (Módulo 6).
+
+**Requisitos.** Docker con Compose v2; para desarrollar, .NET 8 SDK. La infraestructura común (Consul,
+RabbitMQ, el API Gateway y la red externa `nurtricenter_net`) la levanta el repositorio `ms-api-gateway`
+(`docker compose up -d --build` allí, o el sistema completo con `scripts/levantar.ps1`).
+
+**1. Secretos (`.env`, S6).** Nada se versiona ni tiene valor por defecto: sin `.env` el compose no arranca.
+En el monorepo, `pwsh -File ms-api-gateway/scripts/generar-env.ps1` lo escribe. A mano:
+
+```bash
+cp .env.example .env
 ```
 
-Requiere SQL Server, RabbitMQ y Consul. Los nombres de configuración están en `appsettings.json`
-(`ConnectionStrings:DefaultConnection`, `RabbitMq:*`, `ServiceDiscovery:*`, `Jwt:*`). Con
-`docker compose up -d --build` se levantan la base y el servicio en la red común `nurtricenter_net`.
+| Variable | Origen |
+|---|---|
+| `JWT_SECRET`, `JWT_ISSUER`, `JWT_AUDIENCE` | Copiar del `.env` de `ms-api-gateway`: deben ser idénticas en todo el sistema |
+| `RABBITMQ_USER`, `RABBITMQ_PASSWORD` | Copiar del `.env` de `ms-api-gateway` (el usuario lo crea RabbitMQ al iniciar su volumen) |
+| `PRODUCCION_DB_PASSWORD` | Propia: letras y dígitos, por ejemplo `openssl rand -base64 24 \| tr -dc A-Za-z0-9` |
+
+La base fija su contraseña al crear el volumen: si se cambia `PRODUCCION_DB_PASSWORD`, hay que recrear el volumen
+(`docker compose down -v`, borra los datos).
+
+**2. Docker.**
+
+```bash
+docker compose up -d --build   # produccion_db (SQL Server 2022, host 1434) y la API en el host 5234
+```
+
+El servicio se registra en Consul como `produccion` y se usa por el gateway: `http://localhost:5000/produccion/...`
+con un token de `POST /auth/login` (claves demo `CLAVE_<ROL>` del `.env` del gateway). El puerto 5234 queda solo
+para depurar; también exige token (S2).
+
+**3. En el equipo (desarrollo).**
+
+```bash
+docker compose up -d produccion_db
+export ConnectionStrings__DefaultConnection="Server=localhost,1434;Database=NurTricenterProduccion;User Id=sa;Password=<PRODUCCION_DB_PASSWORD>;TrustServerCertificate=True"   # PowerShell: $env:ConnectionStrings__DefaultConnection = "..."
+dotnet run --project MsProduccionAlimentos.Api   # Development: appsettings.Development.json trae un Jwt:Secret de desarrollo
+```
+
+El secreto de `appsettings.Development.json` coincide con el del gateway en Development; los tokens del gateway en
+Docker se firman con el `JWT_SECRET` del `.env` (para probarlos en el host: `export Jwt__Secret=<JWT_SECRET>`).
+
+**4. Tests.** No necesitan `.env`: inyectan su propio secreto de prueba.
+
+```bash
+dotnet test MsProduccionAlimentos.Tests              # unitarias, sin Docker
+dotnet test MsProduccionAlimentos.ContractTests      # contrato de eventos, sin Docker
+dotnet test MsProduccionAlimentos.IntegrationTests   # SQL Server real con Testcontainers: necesita Docker
+```
+
+**5. CI/CD.** El pipeline corre los tests sin secretos y, para desplegar, inyecta como secretos del repositorio
+`JWT_SECRET`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD` y `PRODUCCION_DB_PASSWORD` (los mismos nombres del `.env`); `JWT_ISSUER` y
+`JWT_AUDIENCE` pueden ser variables comunes.
+La configuración se lee de `ConnectionStrings:DefaultConnection`, `RabbitMq:*`, `ServiceDiscovery:*` y `Jwt:*`
+(`appsettings.json`; en Docker, variables con doble guion bajo).
 
 ## Usuarios de prueba
 
 El servicio no emite tokens. El login es `POST /auth/login` del API Gateway (puerto 5000), con los usuarios
-demo `admin`, `nutricionista`, `paciente`, `cocina` y `repartidor`.
+demo `admin`, `nutricionista`, `paciente`, `cocina` y `repartidor` (claves `CLAVE_<ROL>` del `.env` del gateway).
 
 ## Roles por endpoint (S3)
 

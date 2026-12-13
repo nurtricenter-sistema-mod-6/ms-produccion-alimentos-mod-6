@@ -40,6 +40,7 @@ public class OrdenesApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ConnectionStrings:DefaultConnection", _contenedor.GetConnectionString());
         // Sin broker en los tests: no arrancan el relay del Outbox ni el consumidor.
         builder.UseSetting("RabbitMq:Habilitado", "false");
+        builder.UseSetting("Jwt:Secret", TokenDePrueba.Secreto);
         builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(Reloj));
     }
 
