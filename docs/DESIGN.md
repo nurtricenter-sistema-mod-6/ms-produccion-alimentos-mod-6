@@ -520,7 +520,7 @@ docker compose up -d --build
 
 **Local.** `dotnet run --project MsProduccionAlimentos.Api` (perfil `http://localhost:5234`, entorno `Development`). `appsettings.json` apunta a RabbitMQ y Consul en `localhost`; `appsettings.Development.json` trae el `Jwt:Secret` y `guest`/`guest` de desarrollo. Ningún `appsettings*.json` trae la cadena de conexión (S6): `ConnectionStrings__DefaultConnection` es obligatoria (base del compose en el host, puerto 1434, con `PRODUCCION_DB_PASSWORD` del `.env`; ver `README.md`) y sin ella el servicio no arranca (`CadenaDeConexionTests`). Las migraciones se aplican solas al arrancar; para generarlas: `dotnet ef migrations add <Nombre> -p MsProduccionAlimentos.Infrastructure -s MsProduccionAlimentos.Api`.
 
-**Tokens.** El servicio no emite tokens: `POST /auth/login` del gateway. La prueba end-to-end del sistema (`pruebas/flujo-e2e.ps1`) y la colección Postman `NUR-TRICENTER-Defensa` viven en el repositorio del gateway.
+**Tokens.** El servicio no emite tokens: `POST /auth/login` del gateway. La prueba end-to-end del sistema (`pruebas/flujo-e2e.ps1`) y la colección Postman `NUR-TRICENTER-Defensa` viven en el repositorio de sistema `nurtricenter-sistema-mod-6`.
 
 ## 18. Decisiones de diseño
 
