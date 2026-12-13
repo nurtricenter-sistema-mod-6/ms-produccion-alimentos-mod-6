@@ -47,7 +47,7 @@ No decide qué come el paciente (eso es el Plan, BC2), cuándo se entrega (Calen
 |---|---|---|
 | Contexto | BC5 Producción de alimentos | `CLAUDE.md` |
 | Upstream (eventos que consume con efecto) | ms-catering (BC4), ms-plan-nutricional (BC2), ms-contratos (BC3) | §9 |
-| Downstream | ms-logistica-entrega (BC6) recibe `paquetes.listos`; ms-pacientes (BC1) recibe `orden.cancelada` (solo registra, informativo) | catálogo §5 |
+| Downstream | ms-logistica-entrega (BC6) recibe `paquetes.listos`; `orden.cancelada` no tiene consumidor (informativo, M8) | catálogo §5 |
 | Relación de contexto | Conformista con los payloads de catering, plan y contratos; réplicas por event-carried state transfer (sin HTTP en tiempo de ejecución, A4) | §9 |
 | Prefijo del gateway | `/produccion/**` (el gateway quita el prefijo) | configuración de rutas de ms-api-gateway |
 | Nombre en Consul | `produccion` (`ServiceDiscovery:ServiceId`) | `Api/ServiceDiscovery/ServiceRegistration.cs`, `appsettings.json` |
