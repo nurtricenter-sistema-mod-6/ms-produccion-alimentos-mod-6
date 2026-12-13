@@ -93,6 +93,13 @@ responde 200 si ambos están bien o **503** si alguno falla, con el cuerpo comú
 `RabbitMq:Habilitado=false` (tests o ejecución sin broker) RabbitMQ se informa como «no configurado» y no
 hace fallar `/health`.
 
+## Correlation id (H3)
+
+Toda respuesta trae `X-Correlation-Id`: el de la petición si cumple `^[A-Za-z0-9._-]{1,64}$`, si no uno
+generado (GUID sin guiones), también en los errores. Se guarda en `OutboxMessages.CorrelationId` y sale como
+propiedad AMQP `correlation_id`; al consumir, el `correlation_id` del mensaje (o su `message_id`) pasa a los
+eventos que se emiten. Los logs llevan el scope `CorrelationId`.
+
 ## Fechas de auditoría (D7, D8)
 
 `OrdenProduccion`, `ItemOrden`, `Paquete` y `Porcion` guardan `FechaCreacion` y `FechaModificacion`

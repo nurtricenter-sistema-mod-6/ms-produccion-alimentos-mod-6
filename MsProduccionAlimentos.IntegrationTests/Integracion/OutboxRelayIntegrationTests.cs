@@ -90,6 +90,46 @@ public sealed class OutboxRelayIntegrationTests : IAsyncLifetime
         Assert.Equal(new[] { primera, siguiente }.Order(), publicador.Publicados.Order());
     }
 
+    [Fact]
+    public async Task FilaConCorrelationId_SePublicaConEseCorrelationId()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        var fila = Fila(id, Base);
+        fila.CorrelationId = "corr-de-la-fila";
+        await SembrarAsync(fila);
+        var publicador = new PublicadorFalso();
+
+        // Act
+        await EjecutarCicloAsync(publicador);
+
+        // Assert
+        Assert.Equal("corr-de-la-fila", publicador.CorrelationIds[id]);
+    }
+
+    [Fact]
+    public async Task FilaSinCorrelationId_SePublicaConElIdDeLaFila()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        await SembrarAsync(Fila(id, Base));
+        var publicador = new PublicadorFalso();
+
+        // Act
+        await EjecutarCicloAsync(publicador);
+
+        // Assert
+        Assert.Equal(id.ToString(), publicador.CorrelationIds[id]);
+    }
+
+    private async Task SembrarAsync(OutboxMessage fila)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<NurTricenterDbContext>();
+        db.OutboxMessages.Add(fila);
+        await db.SaveChangesAsync();
+    }
+
     // Siembra dos filas en orden; ResetDatabaseAsync ya dejó vacío el outbox.
     private async Task<(Guid Primera, Guid Siguiente)> SembrarDosFilasAsync()
     {
@@ -142,6 +182,9 @@ public sealed class OutboxRelayIntegrationTests : IAsyncLifetime
         public TaskCompletionSource? Compuerta { get; init; }
         public TaskCompletionSource PrimeraPublicacionIniciada { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        // messageId -> correlationId recibido.
+        public Dictionary<Guid, string> CorrelationIds { get; } = [];
+
         public IReadOnlyList<Guid> Publicados
         {
             get { lock (_publicados) return _publicados.ToList(); }
@@ -153,10 +196,12 @@ public sealed class OutboxRelayIntegrationTests : IAsyncLifetime
                 throw new InvalidOperationException("broker caído simulado");
         }
 
-        public async Task PublishRawAsync(string routingKey, string jsonPayload, string messageId, CancellationToken cancellationToken = default)
+        public async Task PublishRawAsync(string routingKey, string jsonPayload, string messageId, string correlationId, CancellationToken cancellationToken = default)
         {
             AsegurarConexion();
             var id = Guid.Parse(messageId);
+            lock (_publicados)
+                CorrelationIds[id] = correlationId;
             if (FallaSiempre.Contains(id))
                 throw new InvalidOperationException("nack simulado");
 

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using MsProduccionAlimentos.Application.Interfaces;
+using MsProduccionAlimentos.Infrastructure.Correlacion;
 using MsProduccionAlimentos.Infrastructure.Messaging;
 using MsProduccionAlimentos.Infrastructure.Persistence;
 
@@ -32,6 +33,8 @@ public sealed class EfOutboxWriter : IIntegrationEventOutbox
             Payload = JsonSerializer.Serialize(integrationEvent, integrationEvent.GetType(), JsonEventos.Opciones),
             OcurridoEn = _reloj.GetUtcNow().UtcDateTime,
             ProcesadoEn = null,
+            // H3: hereda el id de la petición o del mensaje en curso; sin contexto, uno nuevo.
+            CorrelationId = ContextoDeCorrelacion.Actual ?? ContextoDeCorrelacion.Nuevo(),
         };
 
         _context.OutboxMessages.Add(mensaje);

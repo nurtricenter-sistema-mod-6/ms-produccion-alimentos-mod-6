@@ -283,6 +283,10 @@ namespace MsProduccionAlimentos.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("CorrelationId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<DateTime?>("FallidoEn")
                         .HasColumnType("datetime2");
 

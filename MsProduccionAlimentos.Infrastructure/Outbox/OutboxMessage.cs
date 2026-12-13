@@ -21,4 +21,8 @@ public class OutboxMessage
     public int Intentos { get; set; }
     public string? UltimoError { get; set; }
     public DateTime? FallidoEn { get; set; }
+
+    // H3: correlation id del flujo que escribió la fila; el relay lo publica como propiedad AMQP
+    // correlation_id. Null solo en filas anteriores a la columna (salen con su Id).
+    public string? CorrelationId { get; set; }
 }

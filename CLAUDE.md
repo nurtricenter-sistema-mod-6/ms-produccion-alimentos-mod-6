@@ -117,7 +117,7 @@ Un error de negocio usa siempre su código propio (`ErroresProduccion`), nunca u
 - S6: secreto, issuer y audience salen de `JWT_SECRET`, `JWT_ISSUER`, `JWT_AUDIENCE`; los valores por defecto son solo de desarrollo.
 - S8: `FallbackPolicy` autenticada, solo `/health` es anónimo; un token con más de un `rol` no tiene ninguno (403 `ACCESO_DENEGADO`).
 
-**Descubrimiento y salud (H).** H1: registro en Consul con el nombre que usa el gateway y check HTTP a `/health`. H2: `/health` comprueba base y broker y responde 200 o 503 con `{"estado","componentes":[{"nombre","estado"}]}`, sin descripciones ni excepciones.
+**Descubrimiento y salud (H).** H1: registro en Consul con el nombre que usa el gateway y check HTTP a `/health`. H2: `/health` comprueba base y broker y responde 200 o 503 con `{"estado","componentes":[{"nombre","estado"}]}`, sin descripciones ni excepciones. H3 (DEBERÍA): `X-Correlation-Id` de punta a punta. Se acepta si cumple `^[A-Za-z0-9._-]{1,64}$`; si falta o no cumple, se genera un GUID (nunca se rechaza la petición) y se devuelve en toda respuesta, también en los errores. Cada fila de outbox guarda `CorrelationId` (el del contexto; sin contexto, uno nuevo) y el relay lo publica como propiedad AMQP `correlation_id` (una fila anterior sin valor sale con su `message_id`). El consumidor toma `correlation_id` del mensaje (si falta, su `message_id`) como contexto del manejador: los eventos que emite lo heredan. Un job programado que escribe en el outbox abre un id nuevo por ejecución (aquí no hay). Los logs de la petición y del mensaje lo incluyen (scope `CorrelationId`).
 
 **Clean Code y tests (K).**
 - K1: nombres del lenguaje ubicuo (Paciente, Plan, Calendario de entrega, Orden de producción, Paquete, Ruta).

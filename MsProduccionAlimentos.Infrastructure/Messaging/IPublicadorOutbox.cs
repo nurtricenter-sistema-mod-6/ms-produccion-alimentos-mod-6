@@ -8,5 +8,6 @@ public interface IPublicadorOutbox
 {
     void AsegurarConexion();
 
-    Task PublishRawAsync(string routingKey, string jsonPayload, string messageId, CancellationToken cancellationToken = default);
+    /// <summary>Publica con message_id y correlation_id como propiedades AMQP (M4, H3).</summary>
+    Task PublishRawAsync(string routingKey, string jsonPayload, string messageId, string correlationId, CancellationToken cancellationToken = default);
 }

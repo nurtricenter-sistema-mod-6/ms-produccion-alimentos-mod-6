@@ -147,7 +147,10 @@ using (var scope = app.Services.CreateScope())
     db.Database.Migrate();
 }
 
-// Primero del pipeline: traduce cualquier fallo de abajo a {codigo, mensaje} (D2).
+// H3: primero de todo, así hasta las respuestas de error llevan X-Correlation-Id.
+app.UseMiddleware<CorrelacionMiddleware>();
+
+// Traduce cualquier fallo de abajo a {codigo, mensaje} (D2).
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 // Los errores del framework sin cuerpo (ruta inexistente, método no permitido,

@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using MsProduccionAlimentos.Application.Interfaces;
 using MsProduccionAlimentos.Domain.Errores;
+using MsProduccionAlimentos.Infrastructure.Correlacion;
 using MsProduccionAlimentos.Infrastructure.Inbox;
 using MsProduccionAlimentos.Infrastructure.Persistence;
 
@@ -45,6 +46,20 @@ public sealed class ProcesadorEventosIntegracion
     }
 
     public async Task<ResultadoProcesamiento> ProcesarAsync(
+        string routingKey, string json, string messageId, bool reentregado, CancellationToken cancellationToken,
+        string? correlationId = null)
+    {
+        // H3: el correlation_id del mensaje (si falta o no es válido, su message_id) es el contexto
+        // del manejador: los eventos que emita al outbox lo heredan.
+        var id = ContextoDeCorrelacion.EsValido(correlationId) ? correlationId! : ContextoDeCorrelacion.ValidoONuevo(messageId);
+        using (ContextoDeCorrelacion.Establecer(id))
+        using (_logger.BeginScope(new Dictionary<string, object> { ["CorrelationId"] = id }))
+        {
+            return await ProcesarEnContextoAsync(routingKey, json, messageId, reentregado, cancellationToken);
+        }
+    }
+
+    private async Task<ResultadoProcesamiento> ProcesarEnContextoAsync(
         string routingKey, string json, string messageId, bool reentregado, CancellationToken cancellationToken)
     {
         try
