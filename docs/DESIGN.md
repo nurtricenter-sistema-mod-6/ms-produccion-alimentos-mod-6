@@ -497,7 +497,7 @@ dotnet test MsProduccionAlimentos.ContractTests      # contrato de los eventos c
 | `Jwt__Secret`, `Jwt__Issuer`, `Jwt__Audience` | Validación del JWT del gateway | `JWT_SECRET`, `JWT_ISSUER=nurtricenter-gateway`, `JWT_AUDIENCE=nurtricenter-api` |
 | `ServiceDiscovery__ServiceDiscoveryAddress`, `__Host`, `__Port`, `__ServiceId` | Consul | `http://consul:8500`, vacío (IP del contenedor), 8080, `produccion` |
 
-Falta `Jwt:Secret` ⇒ el servicio no arranca.
+Falta `Jwt:Secret` ⇒ el servicio no arranca. Sin `ServiceDiscovery:Port` o `ServiceId`, el servicio arranca sin registrarse en Consul (lo avisa en el log). Con `RabbitMq:Habilitado=true`, falta `RabbitMq:UserName` o `Password` ⇒ el servicio tampoco arranca (S6, R-8; `CredencialesRabbitMqTests`). `appsettings.Development.json` trae `guest`/`guest` para `dotnet run`.
 
 **Con Docker.** Primero la infraestructura común que levanta el repositorio ms-api-gateway (Consul, RabbitMQ, gateway y la red `nurtricenter_net`); después, desde la raíz de este repositorio:
 
